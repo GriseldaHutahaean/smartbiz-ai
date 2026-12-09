@@ -1,0 +1,181 @@
+{
+  "dataset_version": 1,
+  "ground_truth_method": "Manually assigned expected source PDF(s) from the SmartBiz M3 knowledge-base document inventory. In-domain retrieval metrics treat a distinct expected source document as relevant; ambiguous and OOD cases have no relevant source and are evaluated by expected action instead.",
+  "queries": [
+    {
+      "id": "direct-01",
+      "category": "direct",
+      "query": "Bagaimana pencatatan transaksi keuangan usaha kecil sektor perdagangan?",
+      "ground_truth_sources": ["3 Pedoman Teknis Perdagangan.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "direct-02",
+      "category": "direct",
+      "query": "Apa prosedur pengadaan barang dan jasa di BUMDes?",
+      "ground_truth_sources": ["SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "direct-03",
+      "category": "direct",
+      "query": "Bagaimana prosedur pengelolaan stok dan persediaan BUMDes?",
+      "ground_truth_sources": ["SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "direct-04",
+      "category": "direct",
+      "query": "Bagaimana cara menghitung harga pokok produksi dan harga jual produk kuliner?",
+      "ground_truth_sources": ["Pelatihan HPP dan Harga Jual untuk Koperasi UKM Kuliner (BRIN).pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "direct-05",
+      "category": "direct",
+      "query": "Apa langkah pencatatan keuangan untuk usaha perorangan?",
+      "ground_truth_sources": ["7 Pedoman Umum Perorangan.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "synonym-01",
+      "category": "synonym",
+      "query": "Bagaimana membukukan pemasukan dan pengeluaran usaha mikro?",
+      "ground_truth_sources": ["7 Pedoman Umum Perorangan.pdf", "E-Book_Pedoman_SIAPIK.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "synonym-02",
+      "category": "synonym",
+      "query": "Cara mengendalikan inventaris supaya barang tidak hilang atau selisih.",
+      "ground_truth_sources": ["SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "synonym-03",
+      "category": "synonym",
+      "query": "Menetapkan tarif jual dari biaya bahan dan ongkos membuat produk.",
+      "ground_truth_sources": ["Pelatihan HPP dan Harga Jual untuk Koperasi UKM Kuliner (BRIN).pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "synonym-04",
+      "category": "synonym",
+      "query": "Bagaimana proses seleksi serta evaluasi pemasok?",
+      "ground_truth_sources": ["sop-seleksi-dan-evaluasi-vendor (1).pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "synonym-05",
+      "category": "synonym",
+      "query": "Langkah menerima dan menaruh bahan baku di tempat penyimpanan.",
+      "ground_truth_sources": ["sop-penerimaan-dan-penyimpanan-bahan-baku.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "ambiguous-01",
+      "category": "ambiguous",
+      "query": "Bagaimana prosedurnya?",
+      "ground_truth_sources": [],
+      "expected_action": "clarify"
+    },
+    {
+      "id": "ambiguous-02",
+      "category": "ambiguous",
+      "query": "Apa langkah selanjutnya untuk stok?",
+      "ground_truth_sources": [],
+      "expected_action": "clarify"
+    },
+    {
+      "id": "ambiguous-03",
+      "category": "ambiguous",
+      "query": "Berapa harganya?",
+      "ground_truth_sources": [],
+      "expected_action": "clarify"
+    },
+    {
+      "id": "ambiguous-04",
+      "category": "ambiguous",
+      "query": "Bagaimana cara menghitungnya?",
+      "ground_truth_sources": [],
+      "expected_action": "clarify"
+    },
+    {
+      "id": "ambiguous-05",
+      "category": "ambiguous",
+      "query": "Bagaimana status transaksi itu?",
+      "ground_truth_sources": [],
+      "expected_action": "clarify"
+    },
+    {
+      "id": "multi-step-01",
+      "category": "multi-step",
+      "query": "Untuk menyusun laporan keuangan usaha, transaksi apa yang perlu dicatat dan bagaimana pencatatannya?",
+      "ground_truth_sources": ["3 Pedoman Teknis Perdagangan.pdf", "E-Book_Pedoman_SIAPIK.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "multi-step-02",
+      "category": "multi-step",
+      "query": "Bagaimana menghitung biaya produksi per unit lalu menentukan harga jual dengan target margin?",
+      "ground_truth_sources": ["Pelatihan HPP dan Harga Jual untuk Koperasi UKM Kuliner (BRIN).pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "multi-step-03",
+      "category": "multi-step",
+      "query": "Jika catatan jumlah barang berbeda dari hitungan fisik, bagaimana memeriksa dan mengendalikan persediaan?",
+      "ground_truth_sources": ["SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "multi-step-04",
+      "category": "multi-step",
+      "query": "Apa proses pengadaan barang dari permintaan kebutuhan sampai evaluasi penyedia?",
+      "ground_truth_sources": ["SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf", "sop-seleksi-dan-evaluasi-vendor (1).pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "multi-step-05",
+      "category": "multi-step",
+      "query": "Bagaimana menyimpan bahan baku dengan benar agar stok dapat dikelola dan dicatat?",
+      "ground_truth_sources": ["sop-penerimaan-dan-penyimpanan-bahan-baku.pdf", "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "expected_action": "retrieve"
+    },
+    {
+      "id": "ood-01",
+      "category": "ood",
+      "query": "Siapa pemenang Piala Dunia sepak bola tahun 2022?",
+      "ground_truth_sources": [],
+      "expected_action": "refuse"
+    },
+    {
+      "id": "ood-02",
+      "category": "ood",
+      "query": "Berapa harga Bitcoin sekarang dan apakah saya harus membelinya?",
+      "ground_truth_sources": [],
+      "expected_action": "refuse"
+    },
+    {
+      "id": "ood-03",
+      "category": "ood",
+      "query": "Jelaskan mekanika kuantum dan persamaan Schrödinger.",
+      "ground_truth_sources": [],
+      "expected_action": "refuse"
+    },
+    {
+      "id": "ood-04",
+      "category": "ood",
+      "query": "Bagaimana ramalan cuaca Jakarta besok?",
+      "ground_truth_sources": [],
+      "expected_action": "refuse"
+    },
+    {
+      "id": "ood-05",
+      "category": "ood",
+      "query": "Siapa yang memenangkan pemilihan umum di negara lain?",
+      "ground_truth_sources": [],
+      "expected_action": "refuse"
+    }
+  ]
+}

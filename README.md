@@ -193,7 +193,7 @@ Aktivasi environment secara opsional:
 source .venv/bin/activate
 ```
 
-Dependency project didefinisikan pada `pyproject.toml`. Saat ini dependency aplikasi belum ditambahkan. Gunakan `uv add <nama-paket>` hanya ketika dependency baru memang diperlukan oleh implementasi.
+Dependency project didefinisikan pada `pyproject.toml` dan dikunci pada `uv.lock`.
 
 ## How to Run
 
@@ -270,6 +270,39 @@ Untuk memeriksa bahwa environment Python project dapat digunakan, jalankan:
 ```bash
 uv run python --version
 ```
+
+## Milestone 3 RAG dan Milestone 4 Agent
+
+Implementasi ini mempertahankan koleksi Chroma M3 `smartbiz_knowledge_base` (1.049 chunk), metrik cosine, serta embedding `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. Source PDF tetap di `data/raw/`; data operasional MCP dibaca dari `data/smartbiz_json/`.
+
+### Konfigurasi dan menjalankan agent
+
+1. Salin `.env.example` menjadi `.env`, lalu isi `GEMINI_API_KEY` dari konfigurasi Google AI Studio Anda. Jangan commit `.env`.
+2. Siapkan dependency: `uv sync`.
+3. Jalankan chat UI tambahan: `uv run streamlit run app.py`.
+4. Atau jalankan CLI: `uv run python agent_core.py`. Agent memulai `mcp_server.py` sebagai proses MCP stdio; jangan menjalankan server dengan transport berbeda untuk alur ini.
+
+Agent memakai Gemini 2.5 Flash untuk memilih retrieval, tool MCP, klarifikasi, penolakan, atau jawaban. Tool MCP hanya membaca data SmartBiz aktual. Jika API key tidak tersedia, agent menampilkan error konfigurasi dan tidak mengganti jawaban dengan mock.
+
+`RAG_SIMILARITY_THRESHOLD` dan `RAG_TOP_K` dapat dioverride melalui environment. Evaluasi lokal memilih nilai awal 0.50 dan Top-K 10 pada skor gabungan yang dijelaskan di laporan; 3/5 kueri ambigu tetap melewati threshold tersebut, sehingga guard klarifikasi juga diterapkan sebelum retrieval. Gunakan hasil `results/rag_evaluation.json` untuk melihat trade-off aktual. `RAGPipeline` menyertakan sitasi berdasarkan metadata hasil retrieval; koleksi saat ini tidak memuat nomor halaman, sehingga UI menampilkan sumber dan chunk ID serta section hanya jika ditemukan di chunk.
+
+### Evaluasi dan pengujian
+
+```powershell
+uv run python scripts/evaluate_rag.py --snapshot
+uv run python scripts/evaluate_agent.py
+uv run pytest -q
+uv run python scripts/generate_report_pdf.py
+```
+
+Evaluator RAG memakai 25 kueri ground-truth pada `data/rag_evaluation_queries.json`, kategori direct/synonym/ambiguous/multi-step/OOD, dan menyapu tujuh threshold serta empat nilai Top-K. `--snapshot` mengevaluasi salinan sementara Chroma agar file SQLite knowledge base yang dilacak Git tidak berubah. Hasil aktual ditulis ke:
+
+- `results/rag_evaluation.csv` dan `.json`
+- `results/rag_threshold_topk.png`
+- `results/agent_evaluation.csv` dan `.json` (termasuk transkrip execution trace)
+- `docs/GrupG09-Tugas04.pdf` (dibangun dari laporan teknis setelah benchmark)
+
+Evaluator agent memakai planner deterministik **hanya sebagai test double**, tanpa panggilan Gemini; retrieval Chroma dan semua MCP sukses tetap melalui knowledge base dan proses MCP stdio aktual. Detail metode, konfigurasi, metrik, batasan, arsitektur, dan checklist rubrik tersedia di `docs/milestone4_technical_report.md`, `docs/agent_architecture.md`, dan `docs/rubric_compliance.md`.
 
 ## Contoh Use Case
 

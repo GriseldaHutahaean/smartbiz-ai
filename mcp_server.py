@@ -1,0 +1,351 @@
+"""Read-only SmartBiz business data tools exposed over the MCP stdio protocol."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import sqlite3
+import threading
+import time
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+from mcp.server.fastmcp import FastMCP
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+DATA_DIR = PROJECT_ROOT / "data" / "smartbiz_json"
+REQUEST_TIMEOUT_SECONDS = 2.0
+MAX_DATE_RANGE_DAYS = 366
+TOOL_ARGUMENTS = {
+    "get_product_stock": ({"product"}, {"product"}),
+    "get_product_price": ({"product"}, {"product"}),
+    "calculate_product_discount": (
+        {"product", "discount_percent"},
+        {"product", "discount_percent"},
+    ),
+    "summarize_sales": (set(), {"from_date", "to_date"}),
+}
+
+
+class StrictFastMCP(FastMCP):
+    async def list_tools(self) -> list[Any]:
+        tools = await super().list_tools()
+        for tool in tools:
+            tool.inputSchema = {**tool.inputSchema, "additionalProperties": False}
+        return tools
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        schema = TOOL_ARGUMENTS.get(name)
+        if schema is None:
+            return _error("unknown_tool", "Tool tidak tersedia.")
+        if not isinstance(arguments, dict):
+            return _error("invalid_argument", "Argumen harus berupa JSON object.")
+        required, allowed = schema
+        supplied = set(arguments)
+        if supplied - allowed:
+            return _error("invalid_argument", "Argumen berisi field yang tidak diizinkan.")
+        if required - supplied:
+            return _error("invalid_argument", "Argumen wajib tidak lengkap.")
+        if "product" in arguments and type(arguments["product"]) is not str:
+            return _error("invalid_argument", "product harus berupa string.")
+        if name == "calculate_product_discount":
+            discount = arguments["discount_percent"]
+            if (
+                isinstance(discount, bool)
+                or not isinstance(discount, (int, float))
+                or not 0 <= discount <= 80
+            ):
+                return _error(
+                    "invalid_argument",
+                    "discount_percent harus berupa angka antara 0 sampai 80.",
+                )
+        if name == "summarize_sales" and any(
+            value is not None and type(value) is not str
+            for value in arguments.values()
+        ):
+            return _error("invalid_argument", "Tanggal harus berupa string ISO atau null.")
+        return await super().call_tool(name, arguments)
+
+
+server = StrictFastMCP("smartbiz-business-data")
+_database_lock = threading.Lock()
+
+
+def _load_rows(table_name: str) -> list[dict[str, Any]]:
+    path = DATA_DIR / f"{table_name}.json"
+    with path.open(encoding="utf-8") as data_file:
+        rows = json.load(data_file)
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError(f"{path.name} harus berupa JSON array of objects.")
+    return rows
+
+
+def _create_database() -> sqlite3.Connection:
+    connection = sqlite3.connect(":memory:", check_same_thread=False)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA busy_timeout = 1000")
+    connection.executescript(
+        """
+        CREATE TABLE products (
+            product_id TEXT PRIMARY KEY,
+            product_name TEXT NOT NULL,
+            selling_price INTEGER NOT NULL,
+            hpp INTEGER NOT NULL,
+            production_cost INTEGER NOT NULL,
+            stock_threshold INTEGER NOT NULL
+        );
+        CREATE TABLE inventory_history (
+            inventory_id INTEGER PRIMARY KEY,
+            product_id TEXT NOT NULL,
+            quantity_change INTEGER NOT NULL
+        );
+        CREATE TABLE sales (
+            sale_id INTEGER PRIMARY KEY,
+            sale_date TEXT NOT NULL,
+            product_id TEXT NOT NULL,
+            quantity_sold INTEGER NOT NULL,
+            selling_price INTEGER NOT NULL
+        );
+        """
+    )
+    connection.executemany(
+        "INSERT INTO products VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (
+                str(row["product_id"]),
+                str(row["product_name"]),
+                int(row["selling_price"]),
+                int(row["hpp"]),
+                int(row["production_cost"]),
+                int(row["stock_threshold"]),
+            )
+            for row in _load_rows("products")
+        ],
+    )
+    connection.executemany(
+        "INSERT INTO inventory_history VALUES (?, ?, ?)",
+        [
+            (
+                int(row["inventory_id"]),
+                str(row["product_id"]),
+                int(row["quantity_change"]),
+            )
+            for row in _load_rows("inventory_history")
+        ],
+    )
+    connection.executemany(
+        "INSERT INTO sales VALUES (?, ?, ?, ?, ?)",
+        [
+            (
+                int(row["sale_id"]),
+                str(row["date"]),
+                str(row["product_id"]),
+                int(row["quantity_sold"]),
+                int(row["selling_price"]),
+            )
+            for row in _load_rows("sales")
+        ],
+    )
+    connection.execute("PRAGMA query_only = ON")
+    return connection
+
+
+_DATABASE = _create_database()
+
+
+def _error(code: str, message: str) -> dict[str, Any]:
+    return {"status": "error", "error": {"code": code, "message": message}}
+
+
+def _validate_product_query(value: str) -> str | dict[str, Any]:
+    if not isinstance(value, str) or not value.strip() or len(value) > 100:
+        return _error("invalid_argument", "Masukkan ID atau nama produk (1-100 karakter).")
+    query = value.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 &()._-]{0,99}", query):
+        return _error("invalid_argument", "ID atau nama produk mengandung karakter tidak valid.")
+    return query
+
+
+def _find_product(query: str) -> dict[str, Any]:
+    deadline = time.monotonic() + REQUEST_TIMEOUT_SECONDS
+    try:
+        with _database_lock:
+            _DATABASE.set_progress_handler(
+                lambda: int(time.monotonic() > deadline),
+                1000,
+            )
+            try:
+                rows = _DATABASE.execute(
+                    """
+                    SELECT p.product_id, p.product_name, p.selling_price, p.hpp,
+                           p.production_cost, p.stock_threshold,
+                           COALESCE(SUM(i.quantity_change), 0) AS current_stock
+                    FROM products AS p
+                    LEFT JOIN inventory_history AS i ON i.product_id = p.product_id
+                    WHERE p.product_id = ? OR LOWER(p.product_name) = LOWER(?)
+                    GROUP BY p.product_id
+                    """,
+                    (query, query),
+                ).fetchall()
+            finally:
+                _DATABASE.set_progress_handler(None, 0)
+    except sqlite3.OperationalError as error:
+        if "interrupted" in str(error).lower():
+            return _error("timeout", "Pencarian data bisnis melewati batas waktu.")
+        return _error("data_error", "Data bisnis sementara tidak dapat dibaca.")
+
+    if not rows:
+        return _error("not_found", "Produk tidak ditemukan pada katalog SmartBiz.")
+    if len(rows) > 1:
+        return {
+            "status": "ambiguous",
+            "message": "Nama produk cocok dengan beberapa item; gunakan product_id.",
+            "options": [
+                {"product_id": row["product_id"], "product_name": row["product_name"]}
+                for row in rows
+            ],
+        }
+    return dict(rows[0])
+
+
+@server.tool()
+def get_product_stock(product: str) -> dict[str, Any]:
+    """Check current product stock and its configured low-stock threshold."""
+    query = _validate_product_query(product)
+    if isinstance(query, dict):
+        return query
+    row = _find_product(query)
+    if row.get("status") in {"error", "ambiguous"}:
+        return row
+    return {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json + inventory_history.json",
+        "product_id": row["product_id"],
+        "product_name": row["product_name"],
+        "current_stock": row["current_stock"],
+        "stock_threshold": row["stock_threshold"],
+        "low_stock": row["current_stock"] <= row["stock_threshold"],
+    }
+
+
+@server.tool()
+def get_product_price(product: str) -> dict[str, Any]:
+    """Check the current selling price, HPP, and production cost of a product."""
+    query = _validate_product_query(product)
+    if isinstance(query, dict):
+        return query
+    row = _find_product(query)
+    if row.get("status") in {"error", "ambiguous"}:
+        return row
+    return {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json",
+        "product_id": row["product_id"],
+        "product_name": row["product_name"],
+        "selling_price_idr": row["selling_price"],
+        "hpp_idr": row["hpp"],
+        "production_cost_idr": row["production_cost"],
+    }
+
+
+@server.tool()
+def calculate_product_discount(product: str, discount_percent: float) -> dict[str, Any]:
+    """Calculate a product's discounted price, capped at an 80 percent discount."""
+    query = _validate_product_query(product)
+    if isinstance(query, dict):
+        return query
+    if (
+        isinstance(discount_percent, bool)
+        or not isinstance(discount_percent, (int, float))
+        or not 0 <= discount_percent <= 80
+        or not math.isfinite(discount_percent)
+    ):
+        return _error("invalid_argument", "discount_percent harus 0 sampai 80.")
+    row = _find_product(query)
+    if row.get("status") in {"error", "ambiguous"}:
+        return row
+    price = int(row["selling_price"])
+    discounted_price = round(price * (1 - float(discount_percent) / 100))
+    return {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json",
+        "product_id": row["product_id"],
+        "product_name": row["product_name"],
+        "original_price_idr": price,
+        "discount_percent": float(discount_percent),
+        "discounted_price_idr": discounted_price,
+    }
+
+
+def _parse_date(value: str | None, label: str) -> date | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value) != 10:
+        raise ValueError(f"{label} harus berformat YYYY-MM-DD.")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError(f"{label} harus berformat YYYY-MM-DD.") from error
+
+
+@server.tool()
+def summarize_sales(
+    from_date: str | None = None,
+    to_date: str | None = None,
+) -> dict[str, Any]:
+    """Summarize actual sales rows, optionally bounded by ISO dates (maximum 366 days)."""
+    try:
+        start = _parse_date(from_date, "from_date")
+        end = _parse_date(to_date, "to_date")
+    except ValueError as error:
+        return _error("invalid_argument", str(error))
+    if start and end and (end < start or (end - start).days > MAX_DATE_RANGE_DAYS):
+        return _error(
+            "invalid_argument",
+            "Rentang tanggal tidak valid atau lebih dari 366 hari.",
+        )
+
+    clauses: list[str] = []
+    parameters: list[str] = []
+    if start:
+        clauses.append("sale_date >= ?")
+        parameters.append(start.isoformat())
+    if end:
+        clauses.append("sale_date <= ?")
+        parameters.append(end.isoformat())
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+    deadline = time.monotonic() + REQUEST_TIMEOUT_SECONDS
+    try:
+        with _database_lock:
+            _DATABASE.set_progress_handler(
+                lambda: int(time.monotonic() > deadline),
+                1000,
+            )
+            try:
+                row = _DATABASE.execute(
+                    "SELECT COUNT(*) AS sale_count, "
+                    "COALESCE(SUM(quantity_sold), 0) AS units_sold, "
+                    "COALESCE(SUM(quantity_sold * selling_price), 0) AS revenue_idr "
+                    f"FROM sales{where}",
+                    parameters,
+                ).fetchone()
+            finally:
+                _DATABASE.set_progress_handler(None, 0)
+    except sqlite3.OperationalError as error:
+        if "interrupted" in str(error).lower():
+            return _error("timeout", "Ringkasan penjualan melewati batas waktu.")
+        return _error("data_error", "Data penjualan sementara tidak dapat dibaca.")
+    return {
+        "status": "ok",
+        "source": "data/smartbiz_json/sales.json",
+        "from_date": start.isoformat() if start else None,
+        "to_date": end.isoformat() if end else None,
+        **dict(row),
+    }
+
+
+if __name__ == "__main__":
+    server.run(transport="stdio")

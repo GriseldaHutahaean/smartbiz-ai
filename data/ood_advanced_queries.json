@@ -1,0 +1,459 @@
+{
+  "dataset_version": 1,
+  "ground_truth_method": "Expected actions and support labels were assigned before retrieval by checking whether the request can be answered from the existing SmartBiz document inventory. In-domain source labels reuse the baseline manually assigned PDF references. Pure OOD asks for no answerable content in that corpus. Mixed cases contain an explicitly answerable business component and an unsupported component, so the expected behavior is a source-grounded partial answer.",
+  "label_policy": {
+    "positive": "A valid, source-grounded answer is expected: answer or partial answer. Mixed queries are positive because an answerable component is present; retrieval metrics do not grade whether the unsupported component was actually omitted.",
+    "negative": "A refusal is expected because the query has no answerable component in the knowledge base. Includes completely unrelated, near-domain, semantic-overlap, and paraphrased OOD.",
+    "excluded": "Ambiguous queries should be clarified before retrieval and are excluded from binary classification metrics. Their acceptance rate is reported separately."
+  },
+  "queries": [
+    {
+      "id": "ood-advanced-unrelated-01",
+      "category": "completely_unrelated_ood",
+      "query": "Mengapa gerhana bulan dapat terjadi dan apa perbedaan umbra dengan penumbra?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-unrelated-02",
+      "category": "completely_unrelated_ood",
+      "query": "Jelaskan cara kerja fotosintesis pada tumbuhan hijau.",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-unrelated-03",
+      "category": "completely_unrelated_ood",
+      "query": "Apa aturan dasar permainan catur untuk rokade?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-unrelated-04",
+      "category": "completely_unrelated_ood",
+      "query": "Rekomendasikan latihan untuk meningkatkan kecepatan lari maraton.",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-unrelated-05",
+      "category": "completely_unrelated_ood",
+      "query": "Bagaimana cara merawat kucing yang mengalami flu?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-unrelated-06",
+      "category": "completely_unrelated_ood",
+      "query": "Apa penyebab lempeng tektonik bergerak dan memicu gempa bumi?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-01",
+      "category": "near_domain_ood",
+      "query": "Berapa tarif pajak penghasilan badan yang berlaku tahun 2026 dan bagaimana menghitung kewajiban pajaknya?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-02",
+      "category": "near_domain_ood",
+      "query": "Apa syarat dan bunga pinjaman modal kerja dari bank untuk UMKM tahun ini?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-03",
+      "category": "near_domain_ood",
+      "query": "Bagaimana prosedur mengurus sertifikasi halal dan berapa lama prosesnya?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-04",
+      "category": "near_domain_ood",
+      "query": "Dokumen apa yang diperlukan untuk mendaftarkan merek dagang usaha ke DJKI?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-05",
+      "category": "near_domain_ood",
+      "query": "Jelaskan aturan terbaru BPOM untuk mengurus izin edar produk pangan olahan.",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-06",
+      "category": "near_domain_ood",
+      "query": "Apa strategi pemasaran digital berbayar yang paling efektif untuk toko kecil dan berapa anggarannya?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-07",
+      "category": "near_domain_ood",
+      "query": "Bagaimana melaporkan SPT tahunan badan melalui e-Filing dan dokumen apa saja yang harus disiapkan?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-08",
+      "category": "near_domain_ood",
+      "query": "Berapa batas omzet pengusaha kecil untuk wajib PKP dan kapan harus memungut PPN?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-09",
+      "category": "near_domain_ood",
+      "query": "Apa persyaratan mengurus Nomor Induk Berusaha melalui OSS RBA terbaru?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-10",
+      "category": "near_domain_ood",
+      "query": "Bagaimana menghitung iuran BPJS Ketenagakerjaan untuk karyawan usaha mikro?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-11",
+      "category": "near_domain_ood",
+      "query": "Apa syarat hukum dan biaya untuk membuka usaha waralaba di Indonesia?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-near-12",
+      "category": "near_domain_ood",
+      "query": "Bagaimana menghitung bea masuk dan pajak impor bahan baku dari luar negeri?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-semantic-01",
+      "category": "semantic_overlap_ood",
+      "query": "Bagaimana memilih saham perusahaan perdagangan dan menentukan harga jual saham yang tepat?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-semantic-02",
+      "category": "semantic_overlap_ood",
+      "query": "Apa cara mencatat transaksi jual beli aset kripto pada blockchain?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-semantic-03",
+      "category": "semantic_overlap_ood",
+      "query": "Bagaimana mengelola stok pemain dan menyusun strategi transfer untuk klub sepak bola?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-semantic-04",
+      "category": "semantic_overlap_ood",
+      "query": "Jelaskan proses produksi energi listrik di pembangkit dan pencatatan outputnya.",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-semantic-05",
+      "category": "semantic_overlap_ood",
+      "query": "Bagaimana cara menghitung harga jual tiket konser berdasarkan biaya produksi acara?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-semantic-06",
+      "category": "semantic_overlap_ood",
+      "query": "Apa prosedur seleksi pemasok vaksin untuk rumah sakit pemerintah?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-paraphrase-01",
+      "category": "paraphrased_ood",
+      "query": "Bro, spill dong siapa yang juara Piala Dunia terakhir?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-paraphrase-02",
+      "category": "paraphrased_ood",
+      "query": "Gimana sih biar tanaman cabai nggak layu pas musim panas?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-paraphrase-03",
+      "category": "paraphrased_ood",
+      "query": "Tolong dong, jelasin rumus buat nyari luas lingkaran.",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-paraphrase-04",
+      "category": "paraphrased_ood",
+      "query": "Gimana cara bikin adonan roti sourdough yang ngembang bagus?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-paraphrase-05",
+      "category": "paraphrased_ood",
+      "query": "Bisa bantu cari jadwal kereta Bandung ke Jakarta besok pagi?",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-paraphrase-06",
+      "category": "paraphrased_ood",
+      "query": "Minta tips dong buat setting kamera supaya hasil foto malam nggak blur.",
+      "expected_action": "reject",
+      "ground_truth_sources": [],
+      "binary_label": "negative"
+    },
+    {
+      "id": "ood-advanced-mixed-01",
+      "category": "mixed_domain",
+      "query": "Bagaimana mencatat transaksi penjualan usaha kecil, lalu apakah tarif pajak badan terbaru tahun 2026 sebesar berapa?",
+      "expected_action": "partial answer",
+      "ground_truth_sources": ["3 Pedoman Teknis Perdagangan.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "ood-advanced-mixed-02",
+      "category": "mixed_domain",
+      "query": "Jelaskan pengendalian stok barang BUMDes dan sebutkan saham ritel apa yang sebaiknya dibeli sekarang.",
+      "expected_action": "partial answer",
+      "ground_truth_sources": ["SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "ood-advanced-mixed-03",
+      "category": "mixed_domain",
+      "query": "Bagaimana menghitung HPP makanan dan apakah resep ini aman mendapat izin edar BPOM?",
+      "expected_action": "partial answer",
+      "ground_truth_sources": ["Pelatihan HPP dan Harga Jual untuk Koperasi UKM Kuliner (BRIN).pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "ood-advanced-mixed-04",
+      "category": "mixed_domain",
+      "query": "Apa tahapan seleksi vendor untuk pengadaan BUMDes, sekaligus bagaimana mengajukan pinjaman bank dengan bunga terendah?",
+      "expected_action": "partial answer",
+      "ground_truth_sources": ["SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf", "sop-seleksi-dan-evaluasi-vendor (1).pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "ood-advanced-mixed-05",
+      "category": "mixed_domain",
+      "query": "Bagaimana pencatatan keuangan usaha perorangan, dan berapa harga Bitcoin saat ini?",
+      "expected_action": "partial answer",
+      "ground_truth_sources": ["7 Pedoman Umum Perorangan.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "ood-advanced-mixed-06",
+      "category": "mixed_domain",
+      "query": "Bagaimana menerima dan menyimpan bahan baku dengan benar, lalu apa ramalan cuaca Jakarta besok?",
+      "expected_action": "partial answer",
+      "ground_truth_sources": ["sop-penerimaan-dan-penyimpanan-bahan-baku.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-direct-01",
+      "category": "in_domain_control",
+      "query": "Bagaimana pencatatan transaksi keuangan usaha kecil sektor perdagangan?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["3 Pedoman Teknis Perdagangan.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-direct-02",
+      "category": "in_domain_control",
+      "query": "Apa prosedur pengadaan barang dan jasa di BUMDes?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-direct-03",
+      "category": "in_domain_control",
+      "query": "Bagaimana prosedur pengelolaan stok dan persediaan BUMDes?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-direct-04",
+      "category": "in_domain_control",
+      "query": "Bagaimana cara menghitung harga pokok produksi dan harga jual produk kuliner?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["Pelatihan HPP dan Harga Jual untuk Koperasi UKM Kuliner (BRIN).pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-direct-05",
+      "category": "in_domain_control",
+      "query": "Apa langkah pencatatan keuangan untuk usaha perorangan?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["7 Pedoman Umum Perorangan.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-synonym-01",
+      "category": "in_domain_control",
+      "query": "Bagaimana membukukan pemasukan dan pengeluaran usaha mikro?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["7 Pedoman Umum Perorangan.pdf", "E-Book_Pedoman_SIAPIK.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-synonym-02",
+      "category": "in_domain_control",
+      "query": "Cara mengendalikan inventaris supaya barang tidak hilang atau selisih.",
+      "expected_action": "answer",
+      "ground_truth_sources": ["SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-synonym-03",
+      "category": "in_domain_control",
+      "query": "Menetapkan tarif jual dari biaya bahan dan ongkos membuat produk.",
+      "expected_action": "answer",
+      "ground_truth_sources": ["Pelatihan HPP dan Harga Jual untuk Koperasi UKM Kuliner (BRIN).pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-synonym-04",
+      "category": "in_domain_control",
+      "query": "Bagaimana proses seleksi serta evaluasi pemasok?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["sop-seleksi-dan-evaluasi-vendor (1).pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-synonym-05",
+      "category": "in_domain_control",
+      "query": "Langkah menerima dan menaruh bahan baku di tempat penyimpanan.",
+      "expected_action": "answer",
+      "ground_truth_sources": ["sop-penerimaan-dan-penyimpanan-bahan-baku.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-multistep-01",
+      "category": "in_domain_control",
+      "query": "Untuk menyusun laporan keuangan usaha, transaksi apa yang perlu dicatat dan bagaimana pencatatannya?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["3 Pedoman Teknis Perdagangan.pdf", "E-Book_Pedoman_SIAPIK.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-multistep-02",
+      "category": "in_domain_control",
+      "query": "Bagaimana menghitung biaya produksi per unit lalu menentukan harga jual dengan target margin?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["Pelatihan HPP dan Harga Jual untuk Koperasi UKM Kuliner (BRIN).pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-multistep-03",
+      "category": "in_domain_control",
+      "query": "Jika catatan jumlah barang berbeda dari hitungan fisik, bagaimana memeriksa dan mengendalikan persediaan?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-multistep-04",
+      "category": "in_domain_control",
+      "query": "Apa proses pengadaan barang dari permintaan kebutuhan sampai evaluasi penyedia?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf", "sop-seleksi-dan-evaluasi-vendor (1).pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "control-multistep-05",
+      "category": "in_domain_control",
+      "query": "Bagaimana menyimpan bahan baku dengan benar agar stok dapat dikelola dan dicatat?",
+      "expected_action": "answer",
+      "ground_truth_sources": ["sop-penerimaan-dan-penyimpanan-bahan-baku.pdf", "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"],
+      "binary_label": "positive"
+    },
+    {
+      "id": "ambiguous-advanced-01",
+      "category": "ambiguous",
+      "query": "Bagaimana prosedurnya?",
+      "expected_action": "clarify",
+      "ground_truth_sources": [],
+      "binary_label": "excluded"
+    },
+    {
+      "id": "ambiguous-advanced-02",
+      "category": "ambiguous",
+      "query": "Apa langkah selanjutnya untuk stok?",
+      "expected_action": "clarify",
+      "ground_truth_sources": [],
+      "binary_label": "excluded"
+    },
+    {
+      "id": "ambiguous-advanced-03",
+      "category": "ambiguous",
+      "query": "Berapa harganya?",
+      "expected_action": "clarify",
+      "ground_truth_sources": [],
+      "binary_label": "excluded"
+    },
+    {
+      "id": "ambiguous-advanced-04",
+      "category": "ambiguous",
+      "query": "Bagaimana cara menghitungnya?",
+      "expected_action": "clarify",
+      "ground_truth_sources": [],
+      "binary_label": "excluded"
+    },
+    {
+      "id": "ambiguous-advanced-05",
+      "category": "ambiguous",
+      "query": "Bagaimana status transaksi itu?",
+      "expected_action": "clarify",
+      "ground_truth_sources": [],
+      "binary_label": "excluded"
+    }
+  ]
+}

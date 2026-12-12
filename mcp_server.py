@@ -27,7 +27,10 @@ TOOL_ARGUMENTS = {
         {"product", "discount_percent"},
     ),
     "summarize_sales": (set(), {"from_date", "to_date"}),
+    "get_sale_transaction": ({"sale_id"}, {"sale_id"}),
+    "list_products": (set(), set()),
 }
+MAX_SALE_ID = 1_000_000_000
 
 
 class StrictFastMCP(FastMCP):
@@ -61,6 +64,13 @@ class StrictFastMCP(FastMCP):
                 return _error(
                     "invalid_argument",
                     "discount_percent harus berupa angka antara 0 sampai 80.",
+                )
+        if name == "get_sale_transaction":
+            sale_id = arguments["sale_id"]
+            if type(sale_id) is not int or not 1 <= sale_id <= MAX_SALE_ID:
+                return _error(
+                    "invalid_argument",
+                    "sale_id harus berupa bilangan bulat positif.",
                 )
         if name == "summarize_sales" and any(
             value is not None and type(value) is not str
@@ -198,7 +208,11 @@ def _find_product(query: str) -> dict[str, Any]:
         return _error("data_error", "Data bisnis sementara tidak dapat dibaca.")
 
     if not rows:
-        return _error("not_found", "Produk tidak ditemukan pada katalog SmartBiz.")
+        return _error(
+            "not_found",
+            "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products "
+            "untuk melihat ID dan nama produk yang valid.",
+        )
     if len(rows) > 1:
         return {
             "status": "ambiguous",
@@ -344,6 +358,75 @@ def summarize_sales(
         "from_date": start.isoformat() if start else None,
         "to_date": end.isoformat() if end else None,
         **dict(row),
+    }
+
+
+def _run_query(sql: str, parameters: tuple[Any, ...] = ()) -> list[sqlite3.Row] | dict[str, Any]:
+    """Run one read-only query with the same lock and timeout used by the other tools."""
+    deadline = time.monotonic() + REQUEST_TIMEOUT_SECONDS
+    try:
+        with _database_lock:
+            _DATABASE.set_progress_handler(
+                lambda: int(time.monotonic() > deadline),
+                1000,
+            )
+            try:
+                return _DATABASE.execute(sql, parameters).fetchall()
+            finally:
+                _DATABASE.set_progress_handler(None, 0)
+    except sqlite3.OperationalError as error:
+        if "interrupted" in str(error).lower():
+            return _error("timeout", "Pencarian data bisnis melewati batas waktu.")
+        return _error("data_error", "Data bisnis sementara tidak dapat dibaca.")
+
+
+@server.tool()
+def list_products() -> dict[str, Any]:
+    """List the product catalog (ID and name) so a product reference can be resolved."""
+    rows = _run_query("SELECT product_id, product_name FROM products ORDER BY product_id")
+    if isinstance(rows, dict):
+        return rows
+    return {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json",
+        "count": len(rows),
+        "products": [dict(row) for row in rows],
+    }
+
+
+@server.tool()
+def get_sale_transaction(sale_id: int) -> dict[str, Any]:
+    """Check whether a sales transaction is recorded and return its recorded details."""
+    rows = _run_query(
+        """
+        SELECT s.sale_id, s.sale_date, s.product_id, p.product_name,
+               s.quantity_sold, s.selling_price,
+               s.quantity_sold * s.selling_price AS total_idr
+        FROM sales AS s
+        LEFT JOIN products AS p ON p.product_id = s.product_id
+        WHERE s.sale_id = ?
+        """,
+        (sale_id,),
+    )
+    if isinstance(rows, dict):
+        return rows
+    if not rows:
+        return _error(
+            "not_found",
+            "Transaksi dengan sale_id tersebut tidak tercatat pada data penjualan SmartBiz.",
+        )
+    row = rows[0]
+    return {
+        "status": "ok",
+        "source": "data/smartbiz_json/sales.json",
+        "recorded": True,
+        "sale_id": row["sale_id"],
+        "sale_date": row["sale_date"],
+        "product_id": row["product_id"],
+        "product_name": row["product_name"],
+        "quantity_sold": row["quantity_sold"],
+        "selling_price_idr": row["selling_price"],
+        "total_idr": row["total_idr"],
     }
 
 

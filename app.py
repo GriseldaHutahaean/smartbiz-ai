@@ -17,16 +17,24 @@ st.caption("Asisten usaha berbasis knowledge base dan data operasional SmartBiz.
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+
+def render_citations(citations: list[dict]) -> None:
+    """Tampilkan sitasi dokumen beserta kutipan teks chunk agar dapat diverifikasi."""
+    st.markdown("**Sumber knowledge base**")
+    for citation in citations:
+        source_line = f"- `{citation['source_file']}` — chunk `{citation['chunk_id']}`"
+        if citation.get("section"):
+            source_line += f", section `{citation['section']}`"
+        st.markdown(source_line)
+        if citation.get("snippet"):
+            st.caption(f"Kutipan: “{citation['snippet']}”")
+
+
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
         if message.get("citations"):
-            st.markdown("**Sumber knowledge base**")
-            for citation in message["citations"]:
-                source_line = f"- `{citation['source_file']}` — chunk `{citation['chunk_id']}`"
-                if citation.get("section"):
-                    source_line += f", section `{citation['section']}`"
-                st.markdown(source_line)
+            render_citations(message["citations"])
         if message.get("sources"):
             st.markdown("**Sumber data bisnis**")
             for source in message["sources"]:
@@ -88,11 +96,7 @@ if query:
         st.markdown(result["answer"])
         st.caption(f"Status: {result['status']}")
         if result.get("citations"):
-            st.markdown("**Sumber knowledge base**")
-            for citation in result["citations"]:
-                st.markdown(
-                    f"- `{citation['source_file']}` — chunk `{citation['chunk_id']}`"
-                )
+            render_citations(result["citations"])
         if result.get("sources"):
             st.markdown("**Sumber data bisnis**")
             for source in result["sources"]:

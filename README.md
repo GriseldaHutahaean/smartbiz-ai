@@ -304,6 +304,23 @@ Evaluator RAG memakai 25 kueri ground-truth pada `data/rag_evaluation_queries.js
 
 Evaluator agent memakai planner deterministik **hanya sebagai test double**, tanpa panggilan Gemini; retrieval Chroma dan semua MCP sukses tetap melalui knowledge base dan proses MCP stdio aktual. Detail metode, konfigurasi, metrik, batasan, arsitektur, dan checklist rubrik tersedia di `docs/milestone4_technical_report.md`, `docs/agent_architecture.md`, dan `docs/rubric_compliance.md`.
 
+### Uji persyaratan Milestone 4 dan transkrip Gemini
+
+Setiap test pada `tests/test_milestone4_requirements.py` dipetakan ke deliverable atau komponen rubrik modul (ReAct 30%, MCP 40%, Grounded Generation 30%, transkrip uji). Server MCP yang diuji adalah server FastMCP asli lewat protokol stdio; hanya model bahasa dan RAG yang diganti test double agar tes tidak memakai kuota API.
+
+```powershell
+# 1. Uji persyaratan modul (server MCP asli, tanpa kuota Gemini)
+uv run pytest tests/test_milestone4_requirements.py -v
+
+# 2. Transkrip uji coba dengan Gemini 2.5 Flash ASLI (butuh GEMINI_API_KEY di .env)
+uv run python scripts/run_transcript.py
+
+# 3. Bangun ulang PDF laporan (otomatis melampirkan docs/transkrip_uji_coba.md bila ada)
+uv run python scripts/generate_report_pdf.py
+```
+
+`scripts/run_transcript.py` menulis `docs/transkrip_uji_coba.md` (jejak Thought, Action, Observation per langkah) dan `results/transcript_gemini.json`. Skrip menolak berjalan tanpa `GEMINI_API_KEY` sehingga transkrip tidak pernah berasal dari model tiruan.
+
 ## Contoh Use Case
 
 Misalnya sebuah usaha bakery memasukkan data berikut:

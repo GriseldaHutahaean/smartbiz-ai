@@ -9,7 +9,6 @@ from typing import Any
 
 import chromadb
 from chromadb.errors import NotFoundError
-from sentence_transformers import SentenceTransformer
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -46,6 +45,10 @@ class RAGPipeline:
 
     def _get_model(self) -> Any:
         if self._model is None:
+            # Diimpor saat pertama kali dibutuhkan agar agent/MCP dapat dimuat dan diuji
+            # tanpa memuat PyTorch (mempercepat start-up dan memudahkan unit test).
+            from sentence_transformers import SentenceTransformer
+
             self._model = SentenceTransformer(self.embedding_model_name)
         return self._model
 

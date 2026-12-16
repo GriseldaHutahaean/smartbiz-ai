@@ -785,9 +785,8 @@ async def run_m4_live_suite(
 
     destination = report_directory or PROJECT_ROOT / "results"
     destination.mkdir(parents=True, exist_ok=True)
-    requested_model = "gemini-3.5-flash-lite"
+    requested_model = agent_module.MODEL_NAME
     configured_model = agent_module.MODEL_NAME
-    agent_module.MODEL_NAME = requested_model
     react_cases: list[dict[str, Any]] = []
     grounding_cases: list[dict[str, Any]] = []
     rag = RAGPipeline()
@@ -1056,7 +1055,9 @@ async def run_m4_live_suite(
                 )
             )
 
-            historic_path = destination / "ood_advanced_evaluation.json"
+            historic_path = (
+                PROJECT_ROOT / "results" / "ood_advanced_evaluation.json"
+            )
             historical = json.loads(
                 historic_path.read_text(encoding="utf-8")
             )["gemini_end_to_end"]["cases"]
@@ -1187,7 +1188,6 @@ async def run_m4_live_suite(
             )
     finally:
         rag.close()
-        agent_module.MODEL_NAME = configured_model
 
     def make_report(
         cases: list[dict[str, Any]],
@@ -1198,7 +1198,7 @@ async def run_m4_live_suite(
             "suite": suite_name,
             "model_used_for_live_cases": requested_model,
             "project_config_model_unchanged": configured_model,
-            "runtime_override_only": True,
+            "runtime_override_only": requested_model != configured_model,
             "summary": {
                 "total": len(cases),
                 "passed": sum(case["status"] == "PASS" for case in cases),

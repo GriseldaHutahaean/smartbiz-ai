@@ -22,7 +22,7 @@ from agent_core import (  # noqa: E402
     _numeric_claims_supported,
 )
 from scripts.evaluate_agent import SCENARIOS, ScriptedModel  # noqa: E402
-from rag_pipeline import RAGPipeline  # noqa: E402
+from rag_pipeline import RAGPipeline, rerank_candidates  # noqa: E402
 
 
 class PriceFaultProxy:
@@ -97,6 +97,72 @@ def test_retrieval_returns_cosine_scores_and_actual_citation_metadata():
     assert len(result["evidence"]) > 0
 
 
+def test_agent_does_not_promote_domain_mismatched_rag_result_to_evidence():
+    class FakeRAG:
+        def retrieve(self, query: str, *, top_k: int, similarity_threshold: float) -> dict[str, Any]:
+            evidence = {
+                "id": "finance.pdf__chunk_001",
+                "text": "Pencatatan transaksi keuangan usaha kecil.",
+                "source_file": "finance.pdf",
+                "section": None,
+                "similarity": 0.95,
+            }
+            return {
+                "status": "accepted",
+                "top_similarity": 0.95,
+                "evidence": [evidence],
+                "candidates": [evidence],
+            }
+
+    class FakeMCP:
+        async def list_tools(self) -> list[dict[str, Any]]:
+            return []
+
+    async def run() -> None:
+        model = ScriptedModel([
+            {"action": "retrieve", "retrieval_query": "syarat pinjaman"},
+            {"action": "answer"},
+        ])
+        result = await AgentCore(model=model, rag=FakeRAG()).run(
+            "Apa syarat dan bunga pinjaman modal kerja dari bank?", FakeMCP()
+        )
+        retrieval_step = next(
+            step for step in result["trace"] if step.get("action") == "retrieve"
+        )
+
+        assert result["status"] == "refused"
+        assert result["citations"] == []
+        assert retrieval_step["observation"]["evidence_ids"] == []
+        assert retrieval_step["observation"]["evidence_policy"]["sufficient"] is False
+
+    asyncio.run(run())
+
+
+def test_retrieval_reranker_uses_query_text_and_source_title_without_ground_truth():
+    candidates = [
+        {
+            "id": "general.pdf__chunk_001",
+            "source_file": "General Business Guide.pdf",
+            "text": "Procedures for general business accounting.",
+            "similarity": 0.8,
+        },
+        {
+            "id": "stock.pdf__chunk_001",
+            "source_file": "SOP-13 Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf",
+            "text": "Prosedur pengelolaan stok dan persediaan.",
+            "similarity": 0.6,
+        },
+    ]
+
+    reranked = rerank_candidates(
+        "Bagaimana prosedur pengelolaan stok dan persediaan?",
+        candidates,
+    )
+
+    assert reranked[0]["source_file"].startswith("SOP-13")
+    assert reranked[0]["similarity"] == 0.6
+
+
 def test_mcp_server_exposes_real_tools_and_rejects_invalid_arguments():
     async def run() -> None:
         async with MCPConnection() as mcp:
@@ -145,6 +211,130 @@ def test_agent_requests_clarification_without_retrieval_or_tools():
             assert not result["citations"]
             assert not any(item.get("action") == "retrieve" for item in result["trace"])
             assert model.decision_index == 0
+
+    asyncio.run(run())
+
+
+def test_agent_replans_once_after_duplicate_retrieval_without_requerying():
+    class FakeRAG:
+        calls = 0
+
+        def retrieve(
+            self,
+            query: str,
+            *,
+            top_k: int,
+            similarity_threshold: float,
+        ) -> dict[str, Any]:
+            self.calls += 1
+            evidence = {
+                "id": "guide.pdf__chunk_001",
+                "text": "Catatan umum tentang administrasi usaha.",
+                "source_file": "guide.pdf",
+                "section": None,
+                "similarity": 0.6,
+            }
+            return {
+                "status": "accepted",
+                "top_similarity": 0.6,
+                "evidence": [evidence],
+                "candidates": [evidence],
+            }
+
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            rag = FakeRAG()
+            model = ScriptedModel([
+                {"action": "retrieve", "retrieval_query": "tarif pajak"},
+                {"action": "retrieve", "retrieval_query": "tarif pajak"},
+                {"action": "refuse"},
+            ])
+
+            result = await AgentCore(model=model, rag=rag).run(
+                "Berapa tarif pajak perusahaan?",
+                mcp,
+            )
+
+            assert result["status"] == "refused"
+            assert rag.calls == 1
+            assert any(
+                item.get("status") == "duplicate_blocked"
+                for item in result["trace"]
+            )
+
+    asyncio.run(run())
+
+
+def test_agent_refuses_mixed_answer_when_required_rag_citation_is_missing():
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            model = ScriptedModel([
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_price",
+                    "arguments": {"product": "P001"},
+                },
+                {"action": "answer"},
+            ])
+
+            result = await AgentCore(model=model).run(
+                "Berapa harga produk P001 dan bagaimana prosedur pencatatan berdasarkan pedoman SIAPIK?",
+                mcp,
+            )
+
+            assert result["status"] == "refused"
+            assert not result["citations"]
+            assert result["trace"][-1]["status"] == "required_retrieval_missing"
+
+    asyncio.run(run())
+
+
+def test_agent_finishes_mixed_answer_from_existing_evidence_after_duplicate_rag():
+    class FakeRAG:
+        def retrieve(
+            self,
+            query: str,
+            *,
+            top_k: int,
+            similarity_threshold: float,
+        ) -> dict[str, Any]:
+            evidence = {
+                "id": "guide.pdf__chunk_001",
+                "text": "Pedoman pencatatan transaksi usaha.",
+                "source_file": "guide.pdf",
+                "section": "Pencatatan",
+                "similarity": 0.8,
+            }
+            return {
+                "status": "accepted",
+                "top_similarity": 0.8,
+                "evidence": [evidence],
+                "candidates": [evidence],
+            }
+
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            model = ScriptedModel([
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_price",
+                    "arguments": {"product": "P001"},
+                },
+                {"action": "retrieve", "retrieval_query": "pedoman pencatatan"},
+                {"action": "retrieve", "retrieval_query": "pedoman pencatatan"},
+            ])
+
+            result = await AgentCore(model=model, rag=FakeRAG()).run(
+                "Berapa harga produk P001 dan bagaimana prosedur pencatatan berdasarkan pedoman SIAPIK?",
+                mcp,
+            )
+
+            assert result["status"] == "complete"
+            assert result["citations"][0]["source_file"] == "guide.pdf"
+            assert any(
+                item.get("status") == "forced_after_duplicate_retrieval"
+                for item in result["trace"]
+            )
 
     asyncio.run(run())
 
@@ -339,7 +529,7 @@ def test_numeric_evidence_rejects_hallucination_and_logs_diagnostics(
 
     assert "draft=" in caplog.text
     assert "rejected_numbers=['99.000']" in caplog.text
-    assert "available_evidence_numbers=['15000']" in caplog.text
+    assert "evidence_claims=[('15000', '15000', 'currency')]" in caplog.text
 
 
 def test_numeric_evidence_accepts_claims_supported_across_rag_and_mcp():
@@ -370,7 +560,91 @@ def test_numeric_evidence_does_not_trust_false_numbers_in_user_query():
     )
 
 
+@pytest.mark.parametrize(
+    ("answer", "evidence_text"),
+    [
+        ("Harga Rp1,234.56.", '{"selling_price_idr": 1234.56}'),
+        ("Harga Rp1.234,56.", '{"selling_price_idr": 1234.56}'),
+        ("Stok saat ini 1.234 unit.", '{"current_stock": 1234}'),
+        ("Diskon sebesar 0,125 persen.", '{"discount_percent": 0.125}'),
+    ],
+)
+def test_numeric_evidence_normalizes_valid_locale_separators(
+    answer: str,
+    evidence_text: str,
+):
+    evidence = [{"kind": "mcp", "text": evidence_text}]
+    assert _numeric_claims_supported(answer, evidence, query="")
+
+
+@pytest.mark.parametrize(
+    ("answer", "evidence_text"),
+    [
+        ("Harga Rp1.2.3.", '{"selling_price_idr": 123}'),
+        ("Harga Rp12,34,567.", '{"selling_price_idr": 1234567}'),
+    ],
+)
+def test_numeric_evidence_rejects_malformed_grouping(
+    answer: str,
+    evidence_text: str,
+):
+    evidence = [{"kind": "mcp", "text": evidence_text}]
+    assert not _numeric_claims_supported(answer, evidence, query="")
+
+
+def test_numeric_evidence_does_not_match_values_across_business_fields():
+    evidence = [
+        {
+            "kind": "mcp",
+            "text": '{"selling_price_idr": 15000, "current_stock": 14}',
+        },
+    ]
+
+    assert not _numeric_claims_supported(
+        "Stok saat ini 15.000 unit.",
+        evidence,
+        query="",
+    )
+
+
+def test_numeric_evidence_keeps_adjacent_price_and_stock_claims_distinct():
+    evidence = [
+        {
+            "kind": "mcp",
+            "text": '{"selling_price_idr": 15000, "current_stock": 14}',
+        },
+    ]
+
+    assert _numeric_claims_supported(
+        "Harga jual Rp15.000 dengan stok saat ini 14 unit.",
+        evidence,
+        query="",
+    )
+
+
 def test_agent_requires_gemini_key_for_production_model(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(AgentConfigurationError, match="GEMINI_API_KEY"):
         GeminiModel()
+
+
+def test_gemini_transport_disconnect_is_reported_as_a_bounded_runtime_error():
+    import httpx
+
+    class DisconnectedModels:
+        def generate_content(self, **kwargs: Any) -> None:
+            raise httpx.RemoteProtocolError(
+                "Server disconnected without sending a response."
+            )
+
+    class DisconnectedClient:
+        models = DisconnectedModels()
+
+    model = GeminiModel.__new__(GeminiModel)
+    model._client = DisconnectedClient()
+
+    async def run() -> None:
+        with pytest.raises(RuntimeError, match="Permintaan ke Gemini gagal"):
+            await model._json_response("diagnostic")
+
+    asyncio.run(run())

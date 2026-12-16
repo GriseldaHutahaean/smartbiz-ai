@@ -6,7 +6,7 @@
 flowchart LR
     U[Pengguna] --> UI[Streamlit chat UI / CLI]
     UI --> CORE[agent_core.py]
-    CORE --> GEM[Gemini 2.5 Flash<br/>GEMINI_API_KEY]
+    CORE --> GEM[Gemini model from SMARTBIZ_GEMINI_MODEL<br/>GEMINI_API_KEY]
     CORE --> RAG[rag_pipeline.py]
     RAG --> EMB[paraphrase-multilingual-MiniLM-L12-v2]
     RAG --> CH[(ChromaDB M3<br/>1.049 chunks)]
@@ -28,7 +28,7 @@ sequenceDiagram
     actor User
     participant UI as Streamlit / CLI
     participant Agent as agent_core.py
-    participant LLM as Gemini 2.5 Flash
+    participant LLM as Configured Gemini model
     participant RAG as Chroma RAG
     participant MCP as MCP stdio server
     User->>UI: Pertanyaan bisnis
@@ -56,7 +56,7 @@ sequenceDiagram
 
 - Sitasi RAG dibuat oleh aplikasi dari hasil query Chroma: source file, chunk ID, dan section hanya jika terdeteksi pada teks chunk. Metadata sekarang tidak memiliki nomor halaman.
 - Sumber MCP dibuat dari tool yang benar-benar dipanggil serta field source dari respons tool.
-- Draft yang memilih ID evidence yang tidak dikenal, tanpa evidence, atau dengan angka yang tidak ada pada pertanyaan/evidence akan ditolak.
+- Draft yang memilih ID evidence yang tidak dikenal, tanpa evidence, atau dengan klaim numerik yang tidak didukung evidence RAG/MCP akan ditolak. Nilai pada pertanyaan pengguna bukan evidence; kategori angka (harga, stok, persentase) harus cocok dengan field sumber MCP.
 - Dokumen dan hasil tool ditandai sebagai data tidak tepercaya pada instruksi model. Instruksi prompt injection langsung yang terdeteksi ditolak.
 - Trace menyimpan decision summary publik, aksi, observasi, status, latensi dan retry; private chain-of-thought tidak diminta atau ditampilkan.
 

@@ -297,7 +297,10 @@ def calculate_product_discount(product: str, discount_percent: float) -> dict[st
 def _parse_date(value: str | None, label: str) -> date | None:
     if value is None:
         return None
-    if not isinstance(value, str) or len(value) != 10:
+    if not isinstance(value, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}",
+        value,
+    ):
         raise ValueError(f"{label} harus berformat YYYY-MM-DD.")
     try:
         return date.fromisoformat(value)

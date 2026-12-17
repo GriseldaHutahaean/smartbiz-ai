@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator, Callable
@@ -12,6 +13,12 @@ import gradio as gr
 from dotenv import load_dotenv
 
 from agent_core import AgentConfigurationError, AgentCore, MCPConnection
+from currency import format_currency_in_text
+
+# Callbacks import shared formatters from `app`. When launched as a script,
+# reuse this module instead of rebuilding Blocks inside a running callback.
+if __name__ == "__main__":
+    sys.modules["app"] = sys.modules[__name__]
 
 load_dotenv()
 
@@ -21,6 +28,45 @@ REQUEST_TIMEOUT_SECONDS = 90.0
 GRADIO_MCP_TIMEOUT_SECONDS = 20.0
 STREAM_CHUNK_SIZE_WORDS = 8
 STREAM_CHUNK_DELAY_SECONDS = 0.015
+SUGGESTED_QUESTIONS = (
+    (
+        "sop",
+        "Business SOP — Record a sales transaction",
+        "Bagaimana prosedur pencatatan transaksi penjualan?",
+    ),
+    (
+        "price",
+        "Products — Check selling price",
+        "Berapa harga Kopi Susu Gula Aren?",
+    ),
+    (
+        "stock",
+        "Inventory — Check product stock",
+        "Berapa stok Kopi Susu Gula Aren saat ini?",
+    ),
+    (
+        "sales",
+        "Sales — Review transactions",
+        "Tampilkan ringkasan penjualan usaha saya.",
+    ),
+)
+
+
+def public_payload(value: Any) -> Any:
+    """Remove raw exception details and credential fields before rendering/storing telemetry."""
+    if isinstance(value, list):
+        return [public_payload(item) for item in value]
+    if isinstance(value, dict):
+        output = {}
+        for key, item in value.items():
+            if key.lower() in {"api_key", "authorization", "credential", "password", "secret", "token"}:
+                continue
+            if key == "error" and item:
+                output[key] = {"code": item.get("code", "error"), "message": "Operasi tidak berhasil."} if isinstance(item, dict) else "Operasi tidak berhasil."
+            else:
+                output[key] = public_payload(item)
+        return output
+    return value
 
 
 @asynccontextmanager
@@ -62,6 +108,7 @@ def _close_core_rag(core: Any) -> None:
 async def run_smartbiz_query(
     query: str,
     *,
+    conversation_history: list[dict[str, str]] | None = None,
     core_factory: Callable[[], Any] = AgentCore,
     mcp_context_factory: Any = connected_mcp,
     timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
@@ -79,11 +126,11 @@ async def run_smartbiz_query(
         core = core_factory()
         async with mcp_context_factory() as mcp:
             return await asyncio.wait_for(
-                core.run(cleaned_query, mcp),
+                core.run(cleaned_query, mcp, **({"conversation_history": conversation_history} if conversation_history else {})),
                 timeout=timeout_seconds,
             )
     except AgentConfigurationError as error:
-        return _error_result("configuration_error", str(error))
+        return _error_result("configuration_error", "Konfigurasi GEMINI_API_KEY atau layanan belum tersedia. Hubungi pengelola workspace.")
     except (TimeoutError, asyncio.TimeoutError):
         return _error_result(
             "timeout",
@@ -92,12 +139,12 @@ async def run_smartbiz_query(
     except (OSError, RuntimeError, ValueError) as error:
         return _error_result(
             "error",
-            f"Permintaan belum dapat diproses: {error}",
+            "Permintaan belum dapat diproses. Silakan coba kembali.",
         )
     except Exception as error:  # noqa: BLE001 - Guard agar UI Gradio tidak pernah crash
         return _error_result(
             "error",
-            f"Terjadi kesalahan sistem yang tidak terduga: {error}",
+            "Terjadi gangguan sistem. Silakan coba kembali.",
         )
     finally:
         if core is not None:
@@ -107,6 +154,7 @@ async def run_smartbiz_query(
 async def stream_smartbiz_query(
     query: str,
     *,
+    conversation_history: list[dict[str, str]] | None = None,
     core_factory: Callable[[], Any] = AgentCore,
     mcp_context_factory: Any = connected_mcp,
     timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
@@ -132,7 +180,7 @@ async def stream_smartbiz_query(
         async with mcp_context_factory() as mcp:
             stream_fn = getattr(core, "stream_run", None)
             if callable(stream_fn):
-                iterator = stream_fn(cleaned_query, mcp)
+                iterator = stream_fn(cleaned_query, mcp, **({"conversation_history": conversation_history} if conversation_history else {}))
                 try:
                     while True:
                         remaining = deadline - loop.time()
@@ -152,12 +200,12 @@ async def stream_smartbiz_query(
                         await aclose()
             else:
                 result = await asyncio.wait_for(
-                    core.run(cleaned_query, mcp),
+                    core.run(cleaned_query, mcp, **({"conversation_history": conversation_history} if conversation_history else {})),
                     timeout=timeout_seconds,
                 )
                 yield {"type": "result", "result": result}
     except AgentConfigurationError as error:
-        yield {"type": "result", "result": _error_result("configuration_error", str(error))}
+        yield {"type": "result", "result": _error_result("configuration_error", "Konfigurasi GEMINI_API_KEY atau layanan belum tersedia. Hubungi pengelola workspace.")}
     except (TimeoutError, asyncio.TimeoutError):
         yield {
             "type": "result",
@@ -171,7 +219,7 @@ async def stream_smartbiz_query(
             "type": "result",
             "result": _error_result(
                 "error",
-                f"Permintaan belum dapat diproses: {error}",
+                "Permintaan belum dapat diproses. Silakan coba kembali.",
             ),
         }
     except Exception as error:  # noqa: BLE001 - Guard agar UI Gradio tidak pernah crash
@@ -179,7 +227,7 @@ async def stream_smartbiz_query(
             "type": "result",
             "result": _error_result(
                 "error",
-                f"Terjadi kesalahan sistem yang tidak terduga: {error}",
+                "Terjadi gangguan sistem. Silakan coba kembali.",
             ),
         }
     finally:
@@ -253,6 +301,16 @@ def format_mcp_status_summary(
             latency_text = f" ({latency:.0f} ms)" if isinstance(latency, (int, float)) else ""
             retry_note = " [retry]" if step.get("retry_allowed") else ""
             lines.append(f"  - `{tool_name}` -> `{step_status}`{latency_text}{retry_note}")
+            observation = step.get("observation")
+            if isinstance(observation, dict):
+                observation_text = json.dumps(
+                    observation,
+                    ensure_ascii=False,
+                    sort_keys=True,
+                )
+                if len(observation_text) > 360:
+                    observation_text = observation_text[:357].rstrip() + "..."
+                lines.append(f"    - Data tool: `{observation_text}`")
 
     if sources:
         source_items = ", ".join(
@@ -418,7 +476,10 @@ def format_react_trace_summary(trace: list[dict[str, Any]] | None) -> str:
 def format_assistant_reply(result: dict[str, Any]) -> str:
     """Format assistant reply so non-complete statuses are shown clearly to users."""
     status = result.get("status", "error")
-    answer = (result.get("answer") or "").strip() or "Tidak ada jawaban yang dihasilkan."
+    answer = (
+        format_currency_in_text((result.get("answer") or "").strip())
+        or "Tidak ada jawaban yang dihasilkan."
+    )
     if status == "complete":
         return answer
     return f"[{status.upper()}] {answer}"
@@ -528,6 +589,7 @@ async def stream_chat_response(
     query_stream = query_stream_fn(cleaned)
     try:
         async for event in query_stream:
+            event = public_payload(event)
             event_type = event.get("type")
             if event_type == "result":
                 final_result = event.get("result")
@@ -666,103 +728,178 @@ def clear_session() -> tuple[
 
 
 def build_demo() -> gr.Blocks:
-    """Create the Gradio Blocks application interface with transparent AI panels."""
-    with gr.Blocks(title="SmartBiz AI - Asisten Usaha Cerdas") as demo:
-        gr.Markdown(
-            "# SmartBiz AI\n"
-            "Asisten pendukung keputusan usaha berbasis **Knowledge Base (RAG)** "
-            "dan **Data Operasional SmartBiz (MCP)**."
-        )
+    """Build the session-scoped workspace, retaining the nine evidence outputs."""
+    from workspace_ui import (
+        create_workspace, submit_workspace, new_chat, clear_chat, switch_chat, search_chats,
+    )
 
+    css = (PROJECT_ROOT / "assets" / "styles.css").read_text(encoding="utf-8")
+    theme = gr.themes.Soft(primary_hue="emerald", neutral_hue="gray").set(
+        body_background_fill="#F7F9F8", body_background_fill_dark="#F7F9F8",
+        body_text_color="#1F2937", body_text_color_dark="#1F2937",
+        button_primary_background_fill="#214E41", button_primary_background_fill_dark="#214E41",
+        button_primary_text_color="#FFFFFF", button_primary_text_color_dark="#FFFFFF",
+    )
+    with gr.Blocks(
+        title="SmartBiz AI | Your business workspace",
+        theme=theme,
+        css=css,
+        fill_height=True,
+        fill_width=True,
+    ) as demo:
+        # Initialize in the load callback: Gradio 5 can pass a callable State
+        # value through before its generated initializer has completed.
+        workspace = gr.State(value=None)
         last_result_state = gr.State(value={})
-
-        with gr.Row():
-            with gr.Column(scale=2):
-                chatbot = gr.Chatbot(
-                    label="Percakapan SmartBiz AI",
-                    type="messages",
-                    height=460,
+        sidebar_collapsed = gr.State(value=False)
+        with gr.Row(elem_id="workspace-topbar"):
+            gr.HTML(
+                '<header class="workspace-brand"><span class="brand-mark">S</span>'
+                '<strong>SmartBiz AI</strong><span class="brand-caption">Business workspace</span></header>',
+                elem_id="workspace-brand",
+            )
+            sidebar_toggle = gr.Button(
+                "Collapse sidebar", elem_id="sidebar-toggle", scale=0
+            )
+        with gr.Row(elem_id="workspace-layout"):
+            with gr.Column(
+                scale=1, min_width=230, elem_id="workspace-sidebar"
+            ) as workspace_sidebar:
+                gr.Markdown("WORKSPACE", elem_classes=["sidebar-title"])
+                new_btn = gr.Button("+ New Chat", variant="primary", elem_id="new-chat")
+                search = gr.Textbox(
+                    label="Search conversations",
+                    show_label=False,
+                    placeholder="Search conversations…",
+                    elem_id="history-search",
                 )
-                with gr.Row():
-                    msg_input = gr.Textbox(
-                        label="Pertanyaan Anda",
-                        placeholder="Contoh: Berapa stok Kopi Susu Gula Aren saat ini?",
-                        scale=4,
-                    )
-                    send_btn = gr.Button("Kirim", variant="primary", scale=1)
-                    clear_btn = gr.Button("Reset", scale=1)
-
-            with gr.Column(scale=1):
-                gr.Markdown("### Status Sistem & MCP Aktual")
-                status_panel = gr.Markdown("_Menunggu pertanyaan pengguna..._")
-
-                gr.Markdown("### Sumber Knowledge Base (RAG)")
-                citations_panel = gr.Markdown("_Belum ada sitasi dokumen RAG._")
-                citation_selector = gr.Dropdown(
-                    label="Buka & Verifikasi Sitasi",
+                conversation = gr.Dropdown(
+                    label="Conversation history",
+                    show_label=False,
                     choices=[],
                     value=None,
                     interactive=True,
+                    elem_id="conversation-history",
                 )
-                citation_detail_panel = gr.Markdown(
-                    "_Pilih sitasi RAG untuk melihat detail dokumen, chunk ID, dan verifikasi sumber._"
+                clear_btn = gr.Button("Clear conversation", elem_id="clear-conversation")
+                gr.Markdown(
+                    "Conversations stay in this browser session.",
+                    elem_classes=["quiet-note"],
                 )
+            with gr.Column(scale=4, min_width=300, elem_id="workspace-main"):
+                with gr.Column(elem_id="welcome", visible=True) as welcome:
+                    gr.HTML('<section class="welcome-copy"><span class="eyebrow">A little clarity. A better next step.</span>'
+                            '<h1>Better decisions start here.</h1>'
+                            '<p>Your intelligent workspace for everyday business decisions.</p></section>')
+                    with gr.Row(elem_id="prompt-suggestions"):
+                        suggestion_buttons = {
+                            key: gr.Button(label, elem_classes=["suggestion-card"])
+                            for key, label, _ in SUGGESTED_QUESTIONS
+                        }
+                chatbot = gr.Chatbot(label="Conversation", type="messages", height=380,
+                                     show_label=False, elem_id="workspace-chat", show_copy_button=True, visible=False)
+                with gr.Row(elem_id="workspace-composer"):
+                    msg_input = gr.Textbox(label="Your message", show_label=False,
+                                           placeholder="Ask about your business…", lines=2, max_lines=6,
+                                           scale=8, elem_id="message-input")
+                    send_btn = gr.Button("Send", variant="primary", scale=1, min_width=90, elem_id="send-message")
+                gr.Markdown("Grounded in your business data. Review sources and execution details below.",
+                            elem_classes=["quiet-note"])
+                with gr.Accordion("Sources & transparency", open=False, elem_id="transparency"):
+                    with gr.Accordion("System & live tool status", open=False):
+                        status_panel = gr.Markdown("_Menunggu pertanyaan pengguna..._")
+                    with gr.Accordion("Knowledge sources & citations", open=False):
+                        citations_panel = gr.Markdown("_Belum ada sitasi dokumen RAG._")
+                        citation_selector = gr.Dropdown(label="Inspect a citation", choices=[], value=None,
+                                                       interactive=True, elem_id="citation-selector")
+                        citation_detail_panel = gr.Markdown(
+                            "_Pilih sitasi RAG untuk melihat detail dokumen, chunk ID, dan verifikasi sumber._")
+                    with gr.Accordion("Execution summary (ReAct)", open=False) as react_accordion:
+                        trace_summary_panel = gr.Markdown("_Belum ada jejak eksekusi ReAct._")
+                        with gr.Accordion("Raw execution data", open=False):
+                            trace_panel = gr.JSON(label="Execution Trace")
 
-                with gr.Accordion("Ringkasan Eksekusi ReAct (Trace)", open=False) as react_accordion:
-                    trace_summary_panel = gr.Markdown("_Belum ada jejak eksekusi ReAct._")
-                    with gr.Accordion("Data Trace JSON (Audit)", open=False):
-                        trace_panel = gr.JSON(label="Execution Trace")
+        outputs = [msg_input, chatbot, last_result_state, status_panel, citations_panel,
+                   citation_selector, citation_detail_panel, trace_summary_panel, trace_panel]
+        workspace_outputs = [*outputs, workspace, conversation, welcome]
+        controls = [send_btn, new_btn, clear_btn, conversation, search, msg_input,
+                    *suggestion_buttons.values()]
 
-        outputs = [
-            msg_input,
-            chatbot,
-            last_result_state,
-            status_panel,
-            citations_panel,
-            citation_selector,
-            citation_detail_panel,
-            trace_summary_panel,
-            trace_panel,
-        ]
+        def set_controls(interactive):
+            return [gr.update(interactive=interactive) for _ in controls]
 
-        send_btn.click(
-            fn=handle_chat_submit,
-            inputs=[msg_input, chatbot],
-            outputs=outputs,
-        )
-        msg_input.submit(
-            fn=handle_chat_submit,
-            inputs=[msg_input, chatbot],
-            outputs=outputs,
-        )
-        citation_selector.change(
-            fn=inspect_citation,
-            inputs=[citation_selector, last_result_state],
-            outputs=[citation_detail_panel],
-        )
-        clear_btn.click(
-            fn=clear_session,
-            inputs=None,
-            outputs=outputs,
-        )
+        def visible_chat(frame):
+            frame = list(frame)
+            frame[1] = gr.update(value=frame[1], visible=bool(frame[1]))
+            return frame
 
-        # Exposed for Sequence 03 UI/UX & multi-turn integration without rewriting callbacks.
+        async def submit_visible(message, state):
+            async for frame in submit_workspace(message, state):
+                yield visible_chat(frame)
+
+        def new_visible(state):
+            return visible_chat(new_chat(state))
+
+        def clear_visible(state):
+            return visible_chat(clear_chat(state))
+
+        def switch_visible(selected, state):
+            return visible_chat(switch_chat(selected, state))
+
+        def toggle_sidebar(collapsed):
+            collapsed = not bool(collapsed)
+            label = "Show sidebar" if collapsed else "Collapse sidebar"
+            return collapsed, gr.update(visible=not collapsed), label
+
+        submission = gr.on(
+            triggers=[send_btn.click, msg_input.submit], fn=lambda: set_controls(False),
+            inputs=None, outputs=controls, queue=False, api_name=False,
+        ).then(fn=submit_visible, inputs=[msg_input, workspace], outputs=workspace_outputs,
+               concurrency_id="workspace-mutations", concurrency_limit=1, api_name=False)
+        # .then also runs on failure, so a failed request does not strand disabled controls.
+        submission.then(fn=lambda: set_controls(True), inputs=None, outputs=controls,
+                        queue=False, api_name=False)
+        for button, (_, _, prompt) in zip(
+            suggestion_buttons.values(),
+            SUGGESTED_QUESTIONS,
+        ):
+            button.click(fn=lambda text=prompt: text, inputs=None, outputs=msg_input,
+                         queue=False, api_name=False)
+        for trigger, callback, inputs in [
+            (new_btn.click, new_visible, [workspace]),
+            (clear_btn.click, clear_visible, [workspace]),
+            (conversation.input, switch_visible, [conversation, workspace]),
+        ]:
+            trigger(fn=callback, inputs=inputs, outputs=workspace_outputs,
+                    concurrency_id="workspace-mutations", concurrency_limit=1, api_name=False)
+        sidebar_toggle.click(
+            fn=toggle_sidebar,
+            inputs=sidebar_collapsed,
+            outputs=[sidebar_collapsed, workspace_sidebar, sidebar_toggle],
+            queue=False,
+            api_name=False,
+        )
+        search.input(fn=search_chats, inputs=[search, workspace], outputs=conversation,
+                     concurrency_id="workspace-mutations", concurrency_limit=1, api_name=False)
+        demo.load(fn=lambda state: switch_visible(None, state), inputs=workspace, outputs=workspace_outputs,
+                  concurrency_id="workspace-mutations", concurrency_limit=1, api_name=False)
+        citation_selector.change(fn=inspect_citation, inputs=[citation_selector, last_result_state],
+                                 outputs=citation_detail_panel, api_name=False)
         demo.smartbiz_components = {
-            "msg_input": msg_input,
-            "chatbot": chatbot,
-            "send_btn": send_btn,
-            "clear_btn": clear_btn,
-            "last_result_state": last_result_state,
-            "status_panel": status_panel,
-            "citations_panel": citations_panel,
-            "citation_selector": citation_selector,
-            "citation_detail_panel": citation_detail_panel,
-            "react_accordion": react_accordion,
-            "trace_summary_panel": trace_summary_panel,
-            "trace_panel": trace_panel,
-            "outputs": outputs,
+            "msg_input": msg_input, "chatbot": chatbot, "send_btn": send_btn,
+            "clear_btn": clear_btn, "last_result_state": last_result_state,
+            "status_panel": status_panel, "citations_panel": citations_panel,
+            "citation_selector": citation_selector, "citation_detail_panel": citation_detail_panel,
+            "react_accordion": react_accordion, "trace_summary_panel": trace_summary_panel,
+            "trace_panel": trace_panel, "outputs": outputs, "workspace_state": workspace,
+            "conversation_dropdown": conversation, "welcome": welcome, "new_btn": new_btn,
+            "search_input": search, "workspace_outputs": workspace_outputs,
+            "workspace_sidebar": workspace_sidebar, "sidebar_toggle": sidebar_toggle,
+            "suggestion_buttons": suggestion_buttons,
+            "suggestion_queries": {
+                key: query for key, _, query in SUGGESTED_QUESTIONS
+            },
         }
-
     return demo
 
 

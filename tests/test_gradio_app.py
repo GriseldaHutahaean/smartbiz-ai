@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 
 from agent_core import AgentConfigurationError, AgentCore  # noqa: E402
 from app import (  # noqa: E402
+    SUGGESTED_QUESTIONS,
     build_citation_choices,
     build_demo,
     clear_session,
@@ -57,9 +58,123 @@ def test_build_demo_creates_gradio_blocks_and_exposes_components():
         "trace_summary_panel",
         "trace_panel",
         "outputs",
+        "workspace_sidebar",
+        "sidebar_toggle",
     }
     assert expected_keys <= set(components.keys())
     assert len(components["outputs"]) == 9
+
+
+def test_sidebar_toggle_collapses_and_restores_navigation():
+    app_demo = build_demo()
+    components = app_demo.smartbiz_components
+    callback = next(
+        function.fn
+        for function in app_demo.fns.values()
+        if any(
+            target_id == components["sidebar_toggle"]._id and event == "click"
+            for target_id, event in function.targets
+        )
+    )
+
+    collapsed, sidebar_update, button_label = callback(False)
+    assert collapsed is True
+    assert sidebar_update["visible"] is False
+    assert button_label == "Show sidebar"
+
+    expanded, sidebar_update, button_label = callback(collapsed)
+    assert expanded is False
+    assert sidebar_update["visible"] is True
+    assert button_label == "Collapse sidebar"
+
+
+def test_suggested_question_callbacks_match_their_labels_and_queries():
+    app_demo = build_demo()
+    components = app_demo.smartbiz_components
+    assert components["suggestion_queries"] == {
+        key: query for key, _, query in SUGGESTED_QUESTIONS
+    }
+
+    for key, _, expected_query in SUGGESTED_QUESTIONS:
+        button = components["suggestion_buttons"][key]
+        callback = next(
+            function.fn
+            for function in app_demo.fns.values()
+            if any(
+                target_id == button._id and event == "click"
+                for target_id, event in function.targets
+            )
+        )
+        assert callback() == expected_query
+
+
+def test_suggested_query_shown_in_chat_is_exactly_the_agent_query():
+    async def run() -> None:
+        expected_query = next(
+            query for key, _, query in SUGGESTED_QUESTIONS if key == "sop"
+        )
+        received_queries: list[str] = []
+
+        async def fake_query_stream(query: str):
+            received_queries.append(query)
+            yield {
+                "type": "result",
+                "result": {
+                    "status": "complete",
+                    "answer": "Prosedur tersedia pada sumber yang terverifikasi.",
+                    "citations": [],
+                    "sources": [],
+                    "trace": [],
+                    "metrics": {},
+                },
+            }
+
+        frames = await _collect_frames(
+            stream_chat_response(
+                expected_query,
+                [],
+                query_stream_fn=fake_query_stream,
+                chunk_delay_seconds=0,
+            )
+        )
+        final_history = frames[-1][1]
+        assert received_queries == [expected_query]
+        assert final_history[0] == {
+            "role": "user",
+            "content": expected_query,
+        }
+
+    asyncio.run(run())
+
+
+def test_transparency_summary_includes_actual_mcp_observation_and_latency():
+    summary = format_mcp_status_summary(
+        {
+            "status": "complete",
+            "metrics": {"latency_ms": 24.5, "tool_calls": 1},
+            "sources": [
+                {
+                    "tool": "get_product_price",
+                    "source": "data/smartbiz_json/products.json",
+                }
+            ],
+            "trace": [
+                {
+                    "action": "call_tool",
+                    "tool": "get_product_price",
+                    "status": "ok",
+                    "latency_ms": 4.2,
+                    "observation": {
+                        "selling_price_idr": 25000,
+                        "source": "data/smartbiz_json/products.json",
+                    },
+                }
+            ],
+        }
+    )
+    assert "`get_product_price` -> `ok` (4 ms)" in summary
+    assert '"selling_price_idr": 25000' in summary
+    assert "data/smartbiz_json/products.json" in summary
 
 
 def test_empty_input_is_handled_safely():
@@ -169,7 +284,8 @@ def test_timeout_and_unexpected_exception_are_handled_safely():
             mcp_context_factory=fake_mcp,
         )
         assert error_res["status"] == "error"
-        assert "Simulasi kegagalan koneksi" in error_res["answer"]
+        assert "Simulasi kegagalan koneksi" not in error_res["answer"]
+        assert "coba kembali" in error_res["answer"]
 
     asyncio.run(run())
 

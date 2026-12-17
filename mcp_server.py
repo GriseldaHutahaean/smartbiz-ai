@@ -9,6 +9,7 @@ import sqlite3
 import threading
 import time
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
@@ -282,7 +283,14 @@ def calculate_product_discount(product: str, discount_percent: float) -> dict[st
     if row.get("status") in {"error", "ambiguous"}:
         return row
     price = int(row["selling_price"])
-    discounted_price = round(price * (1 - float(discount_percent) / 100))
+    discount_amount = int(
+        (
+            Decimal(price)
+            * Decimal(str(discount_percent))
+            / Decimal(100)
+        ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    )
+    discounted_price = price - discount_amount
     return {
         "status": "ok",
         "source": "data/smartbiz_json/products.json",
@@ -290,7 +298,12 @@ def calculate_product_discount(product: str, discount_percent: float) -> dict[st
         "product_name": row["product_name"],
         "original_price_idr": price,
         "discount_percent": float(discount_percent),
+        "discount_amount_idr": discount_amount,
         "discounted_price_idr": discounted_price,
+        "calculation": (
+            f"{price} × {discount_percent} / 100 = {discount_amount}; "
+            f"{price} - {discount_amount} = {discounted_price}"
+        ),
     }
 
 

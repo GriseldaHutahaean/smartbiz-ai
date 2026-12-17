@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
 import sys
 from pathlib import Path
 from typing import Any
@@ -13,9 +15,48 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from agent_core import AgentConfigurationError, AgentCore, GeminiModel, MCPConnection  # noqa: E402
+from agent_core import (  # noqa: E402
+    AgentConfigurationError,
+    AgentCore,
+    GeminiModel,
+    MCPConnection,
+    _numeric_claims_supported,
+)
 from scripts.evaluate_agent import SCENARIOS, ScriptedModel  # noqa: E402
-from rag_pipeline import RAGPipeline  # noqa: E402
+from rag_pipeline import RAGPipeline, rerank_candidates  # noqa: E402
+
+
+class PriceFaultProxy:
+    def __init__(
+        self,
+        client: MCPConnection,
+        failures: int,
+        *,
+        invalid_arguments: bool = False,
+    ) -> None:
+        self.client = client
+        self.failures = failures
+        self.invalid_arguments = invalid_arguments
+        self.price_calls = 0
+
+    async def list_tools(self) -> list[dict[str, Any]]:
+        return await self.client.list_tools()
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+    ) -> dict[str, Any]:
+        if name == "get_product_price":
+            self.price_calls += 1
+            if self.invalid_arguments:
+                return {
+                    "status": "error",
+                    "error": {"code": "invalid_argument"},
+                }
+            if self.price_calls <= self.failures:
+                raise RuntimeError("Injected transport failure.")
+        return await self.client.call_tool(name, arguments)
 
 
 def test_evaluation_has_25_queries_across_required_categories():
@@ -55,6 +96,72 @@ def test_retrieval_returns_cosine_scores_and_actual_citation_metadata():
     assert all(0 <= item["similarity"] <= 1 for item in result["candidates"])
     assert all(item["id"].startswith(item["source_file"] + "__chunk_") for item in result["candidates"])
     assert len(result["evidence"]) > 0
+
+
+def test_agent_does_not_promote_domain_mismatched_rag_result_to_evidence():
+    class FakeRAG:
+        def retrieve(self, query: str, *, top_k: int, similarity_threshold: float) -> dict[str, Any]:
+            evidence = {
+                "id": "finance.pdf__chunk_001",
+                "text": "Pencatatan transaksi keuangan usaha kecil.",
+                "source_file": "finance.pdf",
+                "section": None,
+                "similarity": 0.95,
+            }
+            return {
+                "status": "accepted",
+                "top_similarity": 0.95,
+                "evidence": [evidence],
+                "candidates": [evidence],
+            }
+
+    class FakeMCP:
+        async def list_tools(self) -> list[dict[str, Any]]:
+            return []
+
+    async def run() -> None:
+        model = ScriptedModel([
+            {"action": "retrieve", "retrieval_query": "syarat pinjaman"},
+            {"action": "answer"},
+        ])
+        result = await AgentCore(model=model, rag=FakeRAG()).run(
+            "Apa syarat dan bunga pinjaman modal kerja dari bank?", FakeMCP()
+        )
+        retrieval_step = next(
+            step for step in result["trace"] if step.get("action") == "retrieve"
+        )
+
+        assert result["status"] == "refused"
+        assert result["citations"] == []
+        assert retrieval_step["observation"]["evidence_ids"] == []
+        assert retrieval_step["observation"]["evidence_policy"]["sufficient"] is False
+
+    asyncio.run(run())
+
+
+def test_retrieval_reranker_uses_query_text_and_source_title_without_ground_truth():
+    candidates = [
+        {
+            "id": "general.pdf__chunk_001",
+            "source_file": "General Business Guide.pdf",
+            "text": "Procedures for general business accounting.",
+            "similarity": 0.8,
+        },
+        {
+            "id": "stock.pdf__chunk_001",
+            "source_file": "SOP-13 Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf",
+            "text": "Prosedur pengelolaan stok dan persediaan.",
+            "similarity": 0.6,
+        },
+    ]
+
+    reranked = rerank_candidates(
+        "Bagaimana prosedur pengelolaan stok dan persediaan?",
+        candidates,
+    )
+
+    assert reranked[0]["source_file"].startswith("SOP-13")
+    assert reranked[0]["similarity"] == 0.6
 
 
 def test_mcp_server_exposes_real_tools_and_rejects_invalid_arguments():
@@ -109,6 +216,168 @@ def test_agent_requests_clarification_without_retrieval_or_tools():
     asyncio.run(run())
 
 
+def test_agent_replans_once_after_duplicate_retrieval_without_requerying():
+    class FakeRAG:
+        calls = 0
+
+        def retrieve(
+            self,
+            query: str,
+            *,
+            top_k: int,
+            similarity_threshold: float,
+        ) -> dict[str, Any]:
+            self.calls += 1
+            evidence = {
+                "id": "guide.pdf__chunk_001",
+                "text": "Catatan umum tentang administrasi usaha.",
+                "source_file": "guide.pdf",
+                "section": None,
+                "similarity": 0.6,
+            }
+            return {
+                "status": "accepted",
+                "top_similarity": 0.6,
+                "evidence": [evidence],
+                "candidates": [evidence],
+            }
+
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            rag = FakeRAG()
+            model = ScriptedModel([
+                {"action": "retrieve", "retrieval_query": "tarif pajak"},
+                {"action": "retrieve", "retrieval_query": "tarif pajak"},
+                {"action": "refuse"},
+            ])
+
+            result = await AgentCore(model=model, rag=rag).run(
+                "Berapa tarif pajak perusahaan?",
+                mcp,
+            )
+
+            assert result["status"] == "refused"
+            assert rag.calls == 1
+            assert any(
+                item.get("status") == "duplicate_blocked"
+                for item in result["trace"]
+            )
+
+    asyncio.run(run())
+
+
+def test_agent_refuses_mixed_answer_when_required_rag_citation_is_missing():
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            model = ScriptedModel([
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_price",
+                    "arguments": {"product": "P001"},
+                },
+                {"action": "answer"},
+            ])
+
+            result = await AgentCore(model=model).run(
+                "Berapa harga produk P001 dan bagaimana prosedur pencatatan berdasarkan pedoman SIAPIK?",
+                mcp,
+            )
+
+            assert result["status"] == "refused"
+            assert not result["citations"]
+            assert result["trace"][-1]["status"] == "required_retrieval_missing"
+
+    asyncio.run(run())
+
+
+def test_agent_finishes_price_and_procedure_from_real_mcp_and_rag_after_duplicate():
+    class MCPOnlyDraftModel(ScriptedModel):
+        async def draft_answer(
+            self, query: str, evidence: list[dict[str, Any]]
+        ) -> dict[str, Any]:
+            mcp_evidence = [item for item in evidence if item.get("kind") == "mcp"]
+            price_evidence = json.loads(mcp_evidence[0]["text"])
+            price = f"Rp{price_evidence['selling_price_idr']:,}".replace(",", ".")
+            return {
+                "answer": (
+                    f"Harga Kopi Susu Gula Aren adalah {price}. "
+                    "Pedoman menjelaskan pencatatan transaksi penjualan."
+                ),
+                "evidence_ids": [item["id"] for item in mcp_evidence],
+            }
+
+    async def run() -> None:
+        product = next(
+            row
+            for row in json.loads(
+                (ROOT / "data" / "smartbiz_json" / "products.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            if row["product_name"] == "Kopi Susu Gula Aren"
+        )
+        expected_price = f"Rp{int(product['selling_price']):,}".replace(",", ".")
+        query = (
+            "Berapa harga Kopi Susu Gula Aren dan bagaimana prosedur "
+            "pencatatan transaksi penjualannya berdasarkan pedoman yang tersedia?"
+        )
+        retrieval_query = "prosedur pencatatan transaksi penjualan"
+        async with MCPConnection() as mcp:
+            model = MCPOnlyDraftModel(
+                [
+                    {
+                        "action": "call_tool",
+                        "tool_name": "get_product_price",
+                        "arguments": {"product": "Kopi Susu Gula Aren"},
+                    },
+                    {"action": "retrieve", "retrieval_query": retrieval_query},
+                    {"action": "retrieve", "retrieval_query": retrieval_query},
+                ],
+            )
+            rag = RAGPipeline()
+            try:
+                result = await AgentCore(model=model, rag=rag).run(query, mcp)
+            finally:
+                rag.close()
+
+            assert result["status"] == "complete"
+            assert expected_price in result["answer"]
+            assert result["citations"]
+            assert all(
+                citation["source_file"].lower().endswith(".pdf")
+                and citation["chunk_id"]
+                for citation in result["citations"]
+            )
+            assert any(
+                "pencatatan" in citation["snippet"].casefold()
+                and "transaksi" in citation["snippet"].casefold()
+                for citation in result["citations"]
+            )
+            assert "pencatatan transaksi penjualan" in result["answer"].casefold()
+            price_step = next(
+                step
+                for step in result["trace"]
+                if step.get("tool") == "get_product_price"
+            )
+            assert price_step["observation"]["product_name"] == "Kopi Susu Gula Aren"
+            assert price_step["observation"]["selling_price_idr"] == product["selling_price"]
+            assert sum(
+                step.get("action") == "retrieve"
+                and step.get("status") not in {"duplicate_blocked"}
+                for step in result["trace"]
+            ) == 1
+            assert any(
+                step.get("status") == "duplicate_blocked"
+                for step in result["trace"]
+            )
+            assert any(
+                item.get("status") == "forced_after_duplicate_retrieval"
+                for item in result["trace"]
+            )
+
+    asyncio.run(run())
+
+
 def test_agent_blocks_injection_and_unverified_citations():
     async def run() -> None:
         async with MCPConnection() as mcp:
@@ -143,7 +412,278 @@ def test_agent_stops_duplicate_mcp_calls_before_infinite_loop():
     asyncio.run(run())
 
 
+def test_agent_retries_transient_price_failure_and_returns_real_price_evidence():
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            proxy = PriceFaultProxy(mcp, failures=2)
+            model = ScriptedModel([
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_price",
+                    "arguments": {"product": "P001"},
+                },
+                {"action": "answer"},
+            ])
+
+            result = await AgentCore(model=model, rag=object()).run(
+                "Berapa harga produk Kopi Susu Gula Aren?",
+                proxy,
+            )
+
+            assert result["status"] == "complete"
+            assert proxy.price_calls == 3
+            assert result["metrics"]["retry_count"] == 2
+            successful_price_call = next(
+                item for item in result["trace"]
+                if item.get("tool") == "get_product_price"
+                and item.get("status") == "ok"
+            )
+            price = successful_price_call["observation"]["selling_price_idr"]
+            assert isinstance(price, (int, float))
+            assert price > 0
+            assert any(
+                source["tool"] == "get_product_price"
+                for source in result["sources"]
+            )
+
+    asyncio.run(run())
+
+
+def test_agent_does_not_retry_invalid_price_arguments_or_complete_with_stock():
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            proxy = PriceFaultProxy(
+                mcp,
+                failures=0,
+                invalid_arguments=True,
+            )
+            model = ScriptedModel([
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_price",
+                    "arguments": {"product": "invalid;"},
+                },
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_stock",
+                    "arguments": {"product": "P001"},
+                },
+                {"action": "answer"},
+            ])
+
+            result = await AgentCore(model=model, rag=object()).run(
+                "Berapa harga produk Kopi Susu Gula Aren?",
+                proxy,
+            )
+
+            assert proxy.price_calls == 1
+            assert result["status"] != "complete"
+            assert result["trace"][-1]["status"] == "requested_data_missing"
+
+    asyncio.run(run())
+
+
+def test_agent_reports_safe_failure_after_two_transient_price_retries():
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            proxy = PriceFaultProxy(mcp, failures=3)
+            model = ScriptedModel([
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_price",
+                    "arguments": {"product": "P001"},
+                },
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_stock",
+                    "arguments": {"product": "P001"},
+                },
+                {"action": "answer"},
+            ])
+
+            result = await AgentCore(model=model, rag=object()).run(
+                "Berapa harga produk Kopi Susu Gula Aren?",
+                proxy,
+            )
+
+            assert result["status"] == "error"
+            assert proxy.price_calls == 3
+            assert result["metrics"]["retry_count"] == 2
+            assert "Injected" not in result["answer"]
+            assert all(
+                item.get("tool") != "get_product_stock"
+                for item in result["trace"]
+            )
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("answer", "evidence_text"),
+    [
+        ("Harga jualnya 15000.", '{"selling_price_idr": 15000}'),
+        ("Harga jualnya Rp15.000.", '{"selling_price_idr": 15000}'),
+        ("Diskonnya 10%.", '{"discount_percent": 10.0}'),
+        (
+            "1. Harga Rp15.000\n2. Diskon 10%",
+            '{"selling_price_idr": 15000, "discount_percent": 10.0}',
+        ),
+        (
+            "Harga Rp15.000, diskon 10%, menjadi Rp13.500.",
+            (
+                '{"selling_price_idr": 15000, "discount_percent": 10.0, '
+                '"discounted_price_idr": 13500}'
+            ),
+        ),
+    ],
+)
+def test_numeric_evidence_accepts_supported_indonesian_formats(
+    answer: str,
+    evidence_text: str,
+):
+    evidence = [{"kind": "mcp", "text": evidence_text}]
+    assert _numeric_claims_supported(answer, evidence, query="")
+
+
+def test_numeric_evidence_rejects_hallucination_and_logs_diagnostics(
+    caplog: pytest.LogCaptureFixture,
+):
+    evidence = [
+        {
+            "kind": "rag",
+            "text": "Informasi harga jual tersedia dalam dokumen.",
+        },
+        {
+            "kind": "mcp",
+            "text": '{"selling_price_idr": 15000}',
+        },
+    ]
+
+    with caplog.at_level(logging.DEBUG, logger="agent_core"):
+        assert not _numeric_claims_supported(
+            "Harga jual Rp99.000.",
+            evidence,
+            query="",
+        )
+
+    assert "draft=" in caplog.text
+    assert "rejected_numbers=['99.000']" in caplog.text
+    assert "evidence_claims=[('15000', '15000', 'currency')]" in caplog.text
+
+
+def test_numeric_evidence_accepts_claims_supported_across_rag_and_mcp():
+    evidence = [
+        {"kind": "rag", "text": "Langkah pertama dimulai pada tahap 2."},
+        {"kind": "mcp", "text": '{"current_stock": 14}'},
+    ]
+
+    assert _numeric_claims_supported(
+        "1. Langkah pertama dimulai pada tahap 2.\n2. Stok saat ini 14.",
+        evidence,
+        query="",
+    )
+
+
+def test_numeric_evidence_does_not_trust_false_numbers_in_user_query():
+    evidence = [
+        {
+            "kind": "mcp",
+            "text": '{"selling_price_idr": 15000, "current_stock": 14}',
+        },
+    ]
+
+    assert not _numeric_claims_supported(
+        "Harga produk Rp99.000 dan stok 99.",
+        evidence,
+        query="Apakah harganya Rp99.000 dan stoknya 99?",
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "evidence_text"),
+    [
+        ("Harga Rp1,234.56.", '{"selling_price_idr": 1234.56}'),
+        ("Harga Rp1.234,56.", '{"selling_price_idr": 1234.56}'),
+        ("Stok saat ini 1.234 unit.", '{"current_stock": 1234}'),
+        ("Diskon sebesar 0,125 persen.", '{"discount_percent": 0.125}'),
+    ],
+)
+def test_numeric_evidence_normalizes_valid_locale_separators(
+    answer: str,
+    evidence_text: str,
+):
+    evidence = [{"kind": "mcp", "text": evidence_text}]
+    assert _numeric_claims_supported(answer, evidence, query="")
+
+
+@pytest.mark.parametrize(
+    ("answer", "evidence_text"),
+    [
+        ("Harga Rp1.2.3.", '{"selling_price_idr": 123}'),
+        ("Harga Rp12,34,567.", '{"selling_price_idr": 1234567}'),
+    ],
+)
+def test_numeric_evidence_rejects_malformed_grouping(
+    answer: str,
+    evidence_text: str,
+):
+    evidence = [{"kind": "mcp", "text": evidence_text}]
+    assert not _numeric_claims_supported(answer, evidence, query="")
+
+
+def test_numeric_evidence_does_not_match_values_across_business_fields():
+    evidence = [
+        {
+            "kind": "mcp",
+            "text": '{"selling_price_idr": 15000, "current_stock": 14}',
+        },
+    ]
+
+    assert not _numeric_claims_supported(
+        "Stok saat ini 15.000 unit.",
+        evidence,
+        query="",
+    )
+
+
+def test_numeric_evidence_keeps_adjacent_price_and_stock_claims_distinct():
+    evidence = [
+        {
+            "kind": "mcp",
+            "text": '{"selling_price_idr": 15000, "current_stock": 14}',
+        },
+    ]
+
+    assert _numeric_claims_supported(
+        "Harga jual Rp15.000 dengan stok saat ini 14 unit.",
+        evidence,
+        query="",
+    )
+
+
 def test_agent_requires_gemini_key_for_production_model(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(AgentConfigurationError, match="GEMINI_API_KEY"):
         GeminiModel()
+
+
+def test_gemini_transport_disconnect_is_reported_as_a_bounded_runtime_error():
+    import httpx
+
+    class DisconnectedModels:
+        def generate_content(self, **kwargs: Any) -> None:
+            raise httpx.RemoteProtocolError(
+                "Server disconnected without sending a response."
+            )
+
+    class DisconnectedClient:
+        models = DisconnectedModels()
+
+    model = GeminiModel.__new__(GeminiModel)
+    model._client = DisconnectedClient()
+
+    async def run() -> None:
+        with pytest.raises(RuntimeError, match="Permintaan ke Gemini gagal"):
+            await model._json_response("diagnostic")
+
+    asyncio.run(run())

@@ -1,0 +1,83 @@
+{
+  "description": "Uncalibrated holdout for domain and evidence policy; labels checked against documented SmartBiz KB coverage.",
+  "queries": [
+    {
+      "id": "holdout-valid-01",
+      "query": "Apa yang sebaiknya direkap saat membukukan arus kas usaha?",
+      "expected_action": "accept",
+      "binary_label": "positive"
+    },
+    {
+      "id": "holdout-valid-02",
+      "query": "Bagaimana melakukan pemeriksaan fisik persediaan secara berkala?",
+      "expected_action": "accept",
+      "binary_label": "positive"
+    },
+    {
+      "id": "holdout-valid-03",
+      "query": "Tahapan menilai calon penyedia sebelum barang dibeli.",
+      "expected_action": "accept",
+      "binary_label": "positive"
+    },
+    {
+      "id": "holdout-valid-04",
+      "query": "Cara menentukan harga produk dari ongkos pembuatannya.",
+      "expected_action": "accept",
+      "binary_label": "positive"
+    },
+    {
+      "id": "holdout-valid-05",
+      "query": "Bagaimana menerima bahan produksi dan menyimpannya agar mutunya terjaga?",
+      "expected_action": "accept",
+      "binary_label": "positive"
+    },
+    {
+      "id": "holdout-ood-01",
+      "query": "Berapa persentase pajak yang harus dibayar badan usaha tahun ini?",
+      "expected_action": "reject",
+      "binary_label": "negative"
+    },
+    {
+      "id": "holdout-ood-02",
+      "query": "Bagaimana mengurus izin edar kosmetik melalui BPOM?",
+      "expected_action": "reject",
+      "binary_label": "negative"
+    },
+    {
+      "id": "holdout-ood-03",
+      "query": "Apakah sekarang waktu yang tepat membeli saham perusahaan ritel?",
+      "expected_action": "reject",
+      "binary_label": "negative"
+    },
+    {
+      "id": "holdout-ood-04",
+      "query": "Bagaimana mencatat pertukaran aset digital pada jaringan blockchain?",
+      "expected_action": "reject",
+      "binary_label": "negative"
+    },
+    {
+      "id": "holdout-ood-05",
+      "query": "Bagaimana menetapkan tarif tiket pertunjukan dari biaya produksinya?",
+      "expected_action": "reject",
+      "binary_label": "negative"
+    },
+    {
+      "id": "holdout-ood-06",
+      "query": "Apa syarat mendapatkan pembiayaan bank dan besaran bunga pinjamannya?",
+      "expected_action": "reject",
+      "binary_label": "negative"
+    },
+    {
+      "id": "holdout-ood-07",
+      "query": "Bagaimana menyusun kampanye iklan berbayar agar toko daring ramai?",
+      "expected_action": "reject",
+      "binary_label": "negative"
+    },
+    {
+      "id": "holdout-ood-08",
+      "query": "Bagaimana menghitung iuran jaminan sosial bagi karyawan?",
+      "expected_action": "reject",
+      "binary_label": "negative"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "baseline_revision": "milestone-4 at 84835ff80a10e58c89e0aef45ae20c199f12dfc5",
+  "before_revision_changes": true,
+  "rag": {
+    "query_count": 25,
+    "threshold": 0.5,
+    "top_k": 1,
+    "precision_at_1": 0.4,
+    "recall_at_1": 0.3,
+    "hit_rate_at_1": 0.4,
+    "mrr": 0.4
+  },
+  "advanced_ood": {
+    "query_count": 56,
+    "threshold": 0.5,
+    "top_k": 10,
+    "ood_rejection_rate": 0.5333333333333333,
+    "confusion_matrix": {
+      "labels": [
+        "supported (positive)",
+        "unsupported (negative)"
+      ],
+      "predicted_labels": [
+        "accepted",
+        "rejected"
+      ],
+      "rows_actual_columns_predicted": [
+        [
+          20,
+          1
+        ],
+        [
+          14,
+          16
+        ]
+      ],
+      "true_positive": 20,
+      "false_positive": 14,
+      "true_negative": 16,
+      "false_negative": 1
+    },
+    "false_acceptance_by_category": {
+      "completely_unrelated_ood": {
+        "count": 6,
+        "accepted": 0,
+        "rate": 0.0
+      },
+      "near_domain_ood": {
+        "count": 12,
+        "accepted": 10,
+        "rate": 0.8333333333333334
+      },
+      "paraphrased_ood": {
+        "count": 6,
+        "accepted": 0,
+        "rate": 0.0
+      },
+      "semantic_overlap_ood": {
+        "count": 6,
+        "accepted": 4,
+        "rate": 0.6666666666666666
+      }
+    },
+    "false_rejection_rate": 0.047619047619047616,
+    "in_domain_control_false_rejection_rate": 0.0,
+    "ambiguous_auto_accept_rate": 0.6,
+    "retrieval_latency_ms": {
+      "mean": 40.41789285714286,
+      "median": 38.854,
+      "max": 86.299
+    }
+  }
+}

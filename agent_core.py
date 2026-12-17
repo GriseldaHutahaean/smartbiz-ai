@@ -45,7 +45,7 @@ MAX_TOOL_CALLS = 4
 MAX_TOOL_RETRIES = 2
 
 MCP_TIMEOUT_SECONDS = 4.0
-GEMINI_TIMEOUT_SECONDS = 35.0
+GEMINI_TIMEOUT_SECONDS = 30.0
 
 THOUGHT_MAX_LENGTH = 300
 SNIPPET_MAX_LENGTH = 240
@@ -192,7 +192,8 @@ class GeminiModel:
         self._client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
-                timeout=30_000
+                timeout=30_000,
+                retry_options=types.HttpRetryOptions(attempts=2),
             ),
         )
 
@@ -1453,6 +1454,24 @@ class AgentCore:
                         evidence_by_id[item]
                         for item in dict.fromkeys(selected_ids)
                     ]
+
+                    if required_rag and not any(
+                        item.get("kind") == "rag" for item in selected
+                    ):
+                        # The drafter may omit an already validated RAG item
+                        # while selecting MCP evidence for a mixed request.
+                        # Reuse the highest-ranked retrieved RAG evidence; do
+                        # not issue a duplicate retrieval or invent a citation.
+                        reusable_rag = next(
+                            (
+                                item
+                                for item in evidence_by_id.values()
+                                if item.get("kind") == "rag"
+                            ),
+                            None,
+                        )
+                        if reusable_rag is not None:
+                            selected.append(reusable_rag)
 
                     if required_rag and not any(
                         item.get("kind") == "rag" for item in selected

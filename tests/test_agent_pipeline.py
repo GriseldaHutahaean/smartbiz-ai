@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import sys
 from pathlib import Path
@@ -289,48 +290,86 @@ def test_agent_refuses_mixed_answer_when_required_rag_citation_is_missing():
     asyncio.run(run())
 
 
-def test_agent_finishes_mixed_answer_from_existing_evidence_after_duplicate_rag():
-    class FakeRAG:
-        def retrieve(
-            self,
-            query: str,
-            *,
-            top_k: int,
-            similarity_threshold: float,
+def test_agent_finishes_price_and_procedure_from_real_mcp_and_rag_after_duplicate():
+    class MCPOnlyDraftModel(ScriptedModel):
+        async def draft_answer(
+            self, query: str, evidence: list[dict[str, Any]]
         ) -> dict[str, Any]:
-            evidence = {
-                "id": "guide.pdf__chunk_001",
-                "text": "Pedoman pencatatan transaksi usaha.",
-                "source_file": "guide.pdf",
-                "section": "Pencatatan",
-                "similarity": 0.8,
-            }
+            mcp_evidence = [item for item in evidence if item.get("kind") == "mcp"]
+            price_evidence = json.loads(mcp_evidence[0]["text"])
+            price = f"Rp{price_evidence['selling_price_idr']:,}".replace(",", ".")
             return {
-                "status": "accepted",
-                "top_similarity": 0.8,
-                "evidence": [evidence],
-                "candidates": [evidence],
+                "answer": (
+                    f"Harga Kopi Susu Gula Aren adalah {price}. "
+                    "Pedoman menjelaskan pencatatan transaksi penjualan."
+                ),
+                "evidence_ids": [item["id"] for item in mcp_evidence],
             }
 
     async def run() -> None:
-        async with MCPConnection() as mcp:
-            model = ScriptedModel([
-                {
-                    "action": "call_tool",
-                    "tool_name": "get_product_price",
-                    "arguments": {"product": "P001"},
-                },
-                {"action": "retrieve", "retrieval_query": "pedoman pencatatan"},
-                {"action": "retrieve", "retrieval_query": "pedoman pencatatan"},
-            ])
-
-            result = await AgentCore(model=model, rag=FakeRAG()).run(
-                "Berapa harga produk P001 dan bagaimana prosedur pencatatan berdasarkan pedoman SIAPIK?",
-                mcp,
+        product = next(
+            row
+            for row in json.loads(
+                (ROOT / "data" / "smartbiz_json" / "products.json").read_text(
+                    encoding="utf-8"
+                )
             )
+            if row["product_name"] == "Kopi Susu Gula Aren"
+        )
+        expected_price = f"Rp{int(product['selling_price']):,}".replace(",", ".")
+        query = (
+            "Berapa harga Kopi Susu Gula Aren dan bagaimana prosedur "
+            "pencatatan transaksi penjualannya berdasarkan pedoman yang tersedia?"
+        )
+        retrieval_query = "prosedur pencatatan transaksi penjualan"
+        async with MCPConnection() as mcp:
+            model = MCPOnlyDraftModel(
+                [
+                    {
+                        "action": "call_tool",
+                        "tool_name": "get_product_price",
+                        "arguments": {"product": "Kopi Susu Gula Aren"},
+                    },
+                    {"action": "retrieve", "retrieval_query": retrieval_query},
+                    {"action": "retrieve", "retrieval_query": retrieval_query},
+                ],
+            )
+            rag = RAGPipeline()
+            try:
+                result = await AgentCore(model=model, rag=rag).run(query, mcp)
+            finally:
+                rag.close()
 
             assert result["status"] == "complete"
-            assert result["citations"][0]["source_file"] == "guide.pdf"
+            assert expected_price in result["answer"]
+            assert result["citations"]
+            assert all(
+                citation["source_file"].lower().endswith(".pdf")
+                and citation["chunk_id"]
+                for citation in result["citations"]
+            )
+            assert any(
+                "pencatatan" in citation["snippet"].casefold()
+                and "transaksi" in citation["snippet"].casefold()
+                for citation in result["citations"]
+            )
+            assert "pencatatan transaksi penjualan" in result["answer"].casefold()
+            price_step = next(
+                step
+                for step in result["trace"]
+                if step.get("tool") == "get_product_price"
+            )
+            assert price_step["observation"]["product_name"] == "Kopi Susu Gula Aren"
+            assert price_step["observation"]["selling_price_idr"] == product["selling_price"]
+            assert sum(
+                step.get("action") == "retrieve"
+                and step.get("status") not in {"duplicate_blocked"}
+                for step in result["trace"]
+            ) == 1
+            assert any(
+                step.get("status") == "duplicate_blocked"
+                for step in result["trace"]
+            )
             assert any(
                 item.get("status") == "forced_after_duplicate_retrieval"
                 for item in result["trace"]

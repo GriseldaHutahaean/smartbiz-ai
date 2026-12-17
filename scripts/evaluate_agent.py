@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import argparse
 import csv
 import json
 import sys
@@ -322,8 +323,16 @@ async def run_evaluation() -> dict[str, Any]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=ROOT / "results",
+        help="Directory for JSON and CSV evaluation artifacts.",
+    )
+    args = parser.parse_args()
     payload = asyncio.run(run_evaluation())
-    output_dir = ROOT / "results"
+    output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "agent_evaluation.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"

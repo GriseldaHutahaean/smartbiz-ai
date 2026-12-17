@@ -879,11 +879,24 @@ async def run_m4_live_suite(
                 ]
 
                 if test_id == "react-rag-mcp-combination":
+                    procedure_answered = bool(
+                        re.search(
+                            r"\b(?:langkah|tahap|input|mencatat|pencatatan)\b",
+                            answer,
+                            re.IGNORECASE,
+                        )
+                    ) and not re.search(
+                        r"(?:bukti.{0,50}tidak cukup|belum cukup|"
+                        r"tidak dapat menjelaskan|tidak bisa menjelaskan)",
+                        answer,
+                        re.IGNORECASE,
+                    )
                     expected = {
                         "status": "complete",
                         "selling_price_idr": price,
                         "RAG citation": True,
                         "MCP price source": True,
+                        "procedure answered from RAG": True,
                     }
                     passed = (
                         result.get("status") == "complete"
@@ -897,6 +910,7 @@ async def run_m4_live_suite(
                             f"{price:,}",
                             f"{price:,}".replace(",", "."),
                         )
+                        and procedure_answered
                     )
                     purpose = "Verify a single live request uses both SIAPIK RAG evidence and MCP price evidence."
                 elif test_id == "react-multi-step-price-stock-discount":

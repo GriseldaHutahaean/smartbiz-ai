@@ -17,6 +17,7 @@ DEFAULT_EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-
 DEFAULT_COLLECTION = "smartbiz_knowledge_base"
 DEFAULT_TOP_K = 10
 RERANK_CANDIDATE_MULTIPLIER = 10
+_EMBEDDING_MODEL_CACHE: dict[str, Any] = {}
 RERANK_TITLE_WEIGHT = 0.3
 RERANK_TEXT_WEIGHT = 1.0
 RERANK_STOP_WORDS = {
@@ -112,11 +113,25 @@ class RAGPipeline:
 
     def _get_model(self) -> Any:
         if self._model is None:
+            cached = _EMBEDDING_MODEL_CACHE.get(self.embedding_model_name)
+            if cached is not None:
+                self._model = cached
+                return self._model
+
             # Diimpor saat pertama kali dibutuhkan agar agent/MCP dapat dimuat dan diuji
             # tanpa memuat PyTorch (mempercepat start-up dan memudahkan unit test).
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(self.embedding_model_name)
+            try:
+                model = SentenceTransformer(
+                    self.embedding_model_name,
+                    local_files_only=True,
+                )
+            except (OSError, ValueError, RuntimeError):
+                model = SentenceTransformer(self.embedding_model_name)
+
+            _EMBEDDING_MODEL_CACHE[self.embedding_model_name] = model
+            self._model = model
         return self._model
 
     def _get_collection(self) -> Any:

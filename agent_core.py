@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
 import json
 import logging
 import os
@@ -14,7 +15,7 @@ import time
 from contextlib import AsyncExitStack, asynccontextmanager
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, AsyncIterator, Protocol
+from typing import Any, AsyncIterator, Awaitable, Callable, Protocol
 
 from dotenv import load_dotenv
 import httpx
@@ -561,6 +562,8 @@ class AgentCore:
         self,
         query: str,
         mcp: Any,
+        *,
+        on_event: Callable[[dict[str, Any]], Awaitable[None] | None] | None = None,
     ) -> dict[str, Any]:
 
         started = time.perf_counter()
@@ -589,6 +592,15 @@ class AgentCore:
                 trace,
                 started,
             )
+
+        await _emit_event(
+            on_event,
+            {
+                "type": "stage",
+                "stage": "validate",
+                "message": "Memvalidasi pertanyaan dan kebijakan keamanan...",
+            },
+        )
 
         # ----------------------------------------------------
         # 2. DETEKSI PROMPT INJECTION
@@ -651,12 +663,33 @@ class AgentCore:
             # 4. INISIALISASI MCP DAN STATE
             # ------------------------------------------------
 
+            await _emit_event(
+                on_event,
+                {
+                    "type": "stage",
+                    "stage": "mcp_connect",
+                    "message": "Menghubungkan ke server MCP SmartBiz...",
+                },
+            )
+
             tools = await mcp.list_tools()
 
             if not isinstance(tools, list):
                 raise RuntimeError(
                     "Daftar tools MCP tidak valid."
                 )
+
+            await _emit_event(
+                on_event,
+                {
+                    "type": "mcp_ready",
+                    "tools": [
+                        tool.get("name")
+                        for tool in tools
+                        if isinstance(tool, dict) and tool.get("name")
+                    ],
+                },
+            )
 
             state: dict[str, Any] = {
                 "available_tools": tools,
@@ -714,6 +747,15 @@ class AgentCore:
                         },
                     )
                 else:
+                    await _emit_event(
+                        on_event,
+                        {
+                            "type": "stage",
+                            "stage": "thinking",
+                            "iteration": iteration,
+                            "message": f"Iterasi {iteration}: merencanakan langkah ReAct...",
+                        },
+                    )
                     decision = await self.model.decide(
                         query,
                         state,
@@ -725,6 +767,16 @@ class AgentCore:
                 thought = _public_thought(decision)
 
                 action = decision.get("action")
+
+                await _emit_event(
+                    on_event,
+                    {
+                        "type": "decision",
+                        "iteration": iteration,
+                        "action": action,
+                        "thought": thought,
+                    },
+                )
 
                 # ============================================
                 # ACTION: CLARIFY
@@ -992,6 +1044,17 @@ class AgentCore:
                         },
                     )
 
+                    await _emit_event(
+                        on_event,
+                        {
+                            "type": "step",
+                            "iteration": iteration,
+                            "action": "retrieve",
+                            "step": trace[-1],
+                            "trace": list(trace),
+                        },
+                    )
+
                     # Observation disediakan kembali kepada Gemini.
                     state["observations"].append({
                         **observation,
@@ -1239,6 +1302,21 @@ class AgentCore:
                             },
                         )
 
+                        await _emit_event(
+                            on_event,
+                            {
+                                "type": "step",
+                                "iteration": iteration,
+                                "action": "call_tool",
+                                "tool": name,
+                                "status": status,
+                                "latency_ms": latency,
+                                "retry_allowed": retry_allowed,
+                                "step": trace[-1],
+                                "trace": list(trace),
+                            },
+                        )
+
                         state["observations"].append({
                             "tool": name,
                             "arguments": arguments,
@@ -1397,6 +1475,15 @@ class AgentCore:
                         )
 
                     # Gemini menyusun jawaban berdasarkan evidence.
+                    await _emit_event(
+                        on_event,
+                        {
+                            "type": "stage",
+                            "stage": "drafting",
+                            "iteration": iteration,
+                            "message": "Menyusun dan memvalidasi jawaban terhadap bukti...",
+                        },
+                    )
                     draft = await self.model.draft_answer(
                         query,
                         list(evidence_by_id.values()),
@@ -1690,6 +1777,33 @@ class AgentCore:
                 started,
             )
 
+    async def stream_run(
+        self,
+        query: str,
+        mcp: Any,
+    ) -> AsyncIterator[dict[str, Any]]:
+        """Stream ReAct execution events and yield the validated final result."""
+        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+
+        async def _runner() -> dict[str, Any]:
+            try:
+                return await self.run(query, mcp, on_event=queue.put)
+            finally:
+                await queue.put(None)
+
+        task = asyncio.create_task(_runner())
+        try:
+            while True:
+                event = await queue.get()
+                if event is None:
+                    break
+                yield event
+            result = await task
+            yield {"type": "result", "result": result}
+        finally:
+            if not task.done():
+                task.cancel()
+
     # ========================================================
     # STANDARD RESULT
     # ========================================================
@@ -1751,6 +1865,18 @@ def _required_tools_for_query(query: str) -> set[str]:
         return {"get_product_price"}
 
     return set()
+
+
+async def _emit_event(
+    on_event: Callable[[dict[str, Any]], Awaitable[None] | None] | None,
+    payload: dict[str, Any],
+) -> None:
+    """Forward an intermediate execution event to an optional stream listener."""
+    if on_event is None:
+        return
+    maybe_awaitable = on_event(payload)
+    if inspect.isawaitable(maybe_awaitable):
+        await maybe_awaitable
 
 
 def _public_thought(

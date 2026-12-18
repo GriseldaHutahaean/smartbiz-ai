@@ -26,7 +26,11 @@ def test_three_turns_receive_context_but_not_old_observations():
     async def run():
         core = AgentCore(model=Model(), rag=object())
         history = []
-        for query in ["Berapa harga Kopi Susu Gula Aren?", "Bagaimana stok produk tersebut?", "Bagaimana prosedur pencatatan penjualannya?"]:
+        for query in [
+            "Apa yang perlu saya ketahui tentang Kopi Susu Gula Aren?",
+            "Bagaimana mengelola produk tersebut?",
+            "Bagaimana prosedur pencatatan penjualannya?",
+        ]:
             events = [e async for e in core.stream_run(query, MCP(), conversation_history=history)]
             result = events[-1]["result"]
             assert result["status"] == "clarification"

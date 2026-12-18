@@ -13,6 +13,7 @@ import re
 import sys
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, AsyncIterator, Awaitable, Callable, Protocol
@@ -23,7 +24,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.shared.exceptions import McpError
 
-from domain_policy import assess_evidence_sufficiency
+from domain_policy import assess_evidence_sufficiency, query_intents
 from conversation_context import bounded_history
 from currency import format_currency_idr
 from rag_pipeline import RAGPipeline
@@ -84,6 +85,7 @@ INJECTION_PATTERN = re.compile(
 )
 
 RAG_REQUIRED_PATTERN = re.compile(
+<<<<<<< Updated upstream
     r"\b(?:pedoman|panduan|prosedur|sop|menurut dokumen|berdasarkan dokumen|"
     r"dokumen bisnis|dokumen yang tersedia|informasi utama|ringkasan dokumen|"
     r"sumber dokumen)\b",
@@ -93,6 +95,10 @@ RAG_REQUIRED_PATTERN = re.compile(
 GENERAL_AI_BENEFITS_PATTERN = re.compile(
     r"\b(?:manfaat|keuntungan|benefit|benefits)\b.*\b(?:ai|kecerdasan buatan)\b"
     r"|\b(?:ai|kecerdasan buatan)\b.*\b(?:manfaat|keuntungan|benefit|benefits)\b",
+=======
+    r"\b(?:pedoman|panduan|prosedur|sop|kebijakan|komplain|keluhan|refund|"
+    r"retur|pengembalian|menurut dokumen|berdasarkan dokumen)\b",
+>>>>>>> Stashed changes
     re.IGNORECASE,
 )
 
@@ -661,6 +667,28 @@ class AgentCore:
         started = time.perf_counter()
         trace: list[dict[str, Any]] = []
         conversation_context = bounded_history(conversation_history)
+        stage_latencies_ms = {
+            "routing": 0.0,
+            "mcp": 0.0,
+            "rag": 0.0,
+            "gemini": 0.0,
+            "grounding": 0.0,
+        }
+
+        def record_stage(name: str, stage_started: float) -> float:
+            elapsed_ms = (time.perf_counter() - stage_started) * 1000
+            stage_latencies_ms[name] += elapsed_ms
+            return elapsed_ms
+
+        async def timed_decide(
+            current_query: str,
+            current_state: dict[str, Any],
+        ) -> dict[str, Any]:
+            stage_started = time.perf_counter()
+            try:
+                return await self.model.decide(current_query, current_state)
+            finally:
+                record_stage("gemini", stage_started)
 
         # ----------------------------------------------------
         # 1. VALIDASI PERTANYAAN
@@ -801,7 +829,9 @@ class AgentCore:
                 },
             )
 
+            mcp_started = time.perf_counter()
             tools = await mcp.list_tools()
+            record_stage("mcp", mcp_started)
 
             if not isinstance(tools, list):
                 raise RuntimeError(
@@ -858,6 +888,14 @@ class AgentCore:
                 # A duplicate RAG action can be resolved from already
                 # collected evidence without asking the planner to repeat.
                 force_answer = state.pop("_force_answer_next", False)
+                routing_started = time.perf_counter()
+                required_tools = _required_tools_for_query(query)
+                required_rag = bool(RAG_REQUIRED_PATTERN.search(query))
+                record_stage("routing", routing_started)
+                deterministic_answer = _deterministic_mcp_answer(
+                    query,
+                    list(evidence_by_id.values()),
+                )
                 if force_answer:
                     decision = {
                         "action": "answer",
@@ -876,6 +914,53 @@ class AgentCore:
                             "status": "forced_after_duplicate_retrieval",
                         },
                     )
+                elif deterministic_answer is not None:
+                    decision = {
+                        "action": "answer",
+                        "decision_summary": (
+                            "Menyusun jawaban dari hasil MCP terverifikasi "
+                            "tanpa meminta sintesis model tambahan."
+                        ),
+                    }
+                elif (
+                    not required_rag
+                    and len(required_tools) == 1
+                    and not evidence_by_id
+                ):
+                    tool_name = next(iter(required_tools))
+                    arguments = _required_tool_arguments(tool_name, query, None)
+                    if arguments is not None:
+                        decision = {
+                            "action": "call_tool",
+                            "tool_name": tool_name,
+                            "arguments": arguments,
+                            "decision_summary": (
+                                f"Rute deterministik: mengambil data langsung dari {tool_name}."
+                            ),
+                        }
+                    else:
+                        decision = await timed_decide(query, state)
+                elif (
+                    required_tools
+                    and not required_rag
+                    and required_tools.issubset(
+                        {
+                            (item.get("citation") or {}).get("tool")
+                            for item in evidence_by_id.values()
+                            if item.get("kind") == "mcp"
+                        }
+                    )
+                ):
+                    # MCP already supplied every required business fact. Do
+                    # not let the planner add unrelated RAG retrieval; proceed
+                    # directly to grounded synthesis (or deterministic answer).
+                    decision = {
+                        "action": "answer",
+                        "decision_summary": (
+                            "Evidence MCP wajib sudah tersedia; menyusun jawaban "
+                            "tanpa retrieval tambahan yang tidak diminta."
+                        ),
+                    }
                 else:
                     await _emit_event(
                         on_event,
@@ -886,7 +971,7 @@ class AgentCore:
                             "message": f"Iterasi {iteration}: merencanakan langkah ReAct...",
                         },
                     )
-                    decision = await self.model.decide(
+                    decision = await timed_decide(
                         query,
                         state,
                     )
@@ -1199,12 +1284,16 @@ class AgentCore:
                             "antara 0 dan 1."
                         )
 
-                    result = await asyncio.to_thread(
-                        self.rag.retrieve,
-                        search_query,
-                        top_k=top_k,
-                        similarity_threshold=threshold,
-                    )
+                    rag_started = time.perf_counter()
+                    try:
+                        result = await asyncio.to_thread(
+                            self.rag.retrieve,
+                            search_query,
+                            top_k=top_k,
+                            similarity_threshold=threshold,
+                        )
+                    finally:
+                        record_stage("rag", rag_started)
 
                     if not isinstance(result, dict):
                         raise RuntimeError(
@@ -1238,7 +1327,10 @@ class AgentCore:
 
                         valid_evidence.append(item)
 
-                    support = assess_evidence_sufficiency(query, valid_evidence)
+                    # Validate each retrieval against the focused search query;
+                    # the answer gate below validates the union against all
+                    # intents in the user's original question.
+                    support = assess_evidence_sufficiency(search_query, valid_evidence)
                     if not support["sufficient"]:
                         valid_evidence = []
                         result["status"] = "rejected"
@@ -1531,6 +1623,10 @@ class AgentCore:
                                 },
                             }
 
+                        stage_latencies_ms["mcp"] += (
+                            time.perf_counter() - call_started
+                        ) * 1000
+
                         status = observation.get("status", "error")
                         error_info = observation.get("error")
                         error_code = (
@@ -1724,6 +1820,56 @@ class AgentCore:
                             started,
                         )
 
+                    if required_rag:
+                        rag_evidence = [
+                            item for item in evidence_by_id.values()
+                            if item.get("kind") == "rag"
+                        ]
+                        full_support = assess_evidence_sufficiency(query, rag_evidence)
+                        mcp_covered_intents: set[str] = set()
+                        for evidence_item in evidence_by_id.values():
+                            if evidence_item.get("kind") != "mcp":
+                                continue
+                            tool_name = (evidence_item.get("citation") or {}).get("tool")
+                            if tool_name in {"get_product_price", "calculate_product_discount"}:
+                                mcp_covered_intents.add("costing")
+                            elif tool_name == "get_product_stock":
+                                mcp_covered_intents.add("inventory")
+                            elif tool_name in {"summarize_sales", "get_sale_transaction"}:
+                                mcp_covered_intents.add("accounting")
+                        missing_intents = (
+                            query_intents(query)
+                            - set(full_support["matched_intents"])
+                            - mcp_covered_intents
+                        )
+                        if missing_intents:
+                            _log_step(
+                                trace,
+                                thought,
+                                {
+                                    "iteration": iteration,
+                                    "decision_summary": (
+                                        "Evidence RAG belum mencakup seluruh aspek "
+                                        "pertanyaan; agen diberi kesempatan mencari "
+                                        "sumber untuk intent yang masih kurang."
+                                    ),
+                                    "status": "rag_evidence_incomplete",
+                                    "missing_intents": sorted(missing_intents),
+                                },
+                            )
+                            if iteration < self.max_iterations:
+                                state["missing_evidence_intents"] = sorted(missing_intents)
+                                continue
+                            return self._result(
+                                "refused",
+                                (
+                                    "Saya belum menemukan sumber yang cukup untuk "
+                                    "menjawab seluruh bagian pertanyaan."
+                                ),
+                                trace,
+                                started,
+                            )
+
                     # Jawaban tidak boleh dibuat tanpa evidence.
                     if not evidence_by_id:
 
@@ -1761,13 +1907,14 @@ class AgentCore:
                             "message": "Menyusun dan memvalidasi jawaban terhadap bukti...",
                         },
                     )
-                    discount_answer = _discount_answer_from_evidence(
+                    deterministic_answer = _deterministic_mcp_answer(
                         query,
                         list(evidence_by_id.values()),
                     )
-                    if discount_answer is not None:
-                        answer_text, selected_ids = discount_answer
+                    if deterministic_answer is not None:
+                        answer_text, selected_ids = deterministic_answer
                     else:
+<<<<<<< Updated upstream
                         evidence = list(evidence_by_id.values())
                         select_evidence = getattr(
                             self.model, "select_answer_evidence", None
@@ -1801,6 +1948,16 @@ class AgentCore:
                                     trace,
                                     started,
                                 )
+=======
+                        draft_started = time.perf_counter()
+                        try:
+                            draft = await self.model.draft_answer(
+                                query,
+                                list(evidence_by_id.values()),
+                            )
+                        finally:
+                            record_stage("gemini", draft_started)
+>>>>>>> Stashed changes
 
                             selected_evidence = [
                                 evidence_by_id[item]
@@ -1974,11 +2131,14 @@ class AgentCore:
 
                     # Check all gathered RAG and MCP evidence, not only
                     # evidence IDs selected by the answer drafter.
-                    if not _numeric_claims_supported(
+                    grounding_started = time.perf_counter()
+                    numeric_grounded = _numeric_claims_supported(
                         answer_text,
                         list(evidence_by_id.values()),
                         query,
-                    ):
+                    )
+                    record_stage("grounding", grounding_started)
+                    if not numeric_grounded:
 
                         _log_step(
                             trace,
@@ -2051,6 +2211,10 @@ class AgentCore:
                             "tool_calls": tool_call_count,
                             "tool_failures": tool_failure_count,
                             "retry_count": retry_count,
+                            "stage_latencies_ms": {
+                                key: round(value, 2)
+                                for key, value in stage_latencies_ms.items()
+                            },
                             "latency_ms": round(
                                 (
                                     time.perf_counter()
@@ -2259,15 +2423,21 @@ def _required_tools_for_query(query: str) -> set[str]:
         if re.search(r"\b(?:harga|hpp|price)\b|biaya\s+produksi", lowered):
             required.add("get_product_price")
 
-    if re.search(r"\b(?:stok|stock|inventory|persediaan)\b", lowered):
+    stock_terms = r"(?:stok|stock|inventory|persediaan)"
+    asks_for_stock_value = re.search(
+        rf"\b(?:berapa|cek|periksa|jumlah|sisa|current|available|tampilkan)\b.{{0,50}}\b{stock_terms}\b"
+        rf"|\b{stock_terms}\b.{{0,35}}\b(?:produk|saat ini|sekarang|tersedia|jumlah|berapa)\b",
+        lowered,
+    )
+    if asks_for_stock_value:
         required.add("get_product_stock")
 
-    if re.search(
-        r"\b(?:ringkasan|rekap|total|omzet|pendapatan)\b.{0,30}"
-        r"\b(?:penjualan|sales)\b|\b(?:penjualan|sales)\b.{0,30}"
-        r"\b(?:ringkasan|rekap|total|omzet|pendapatan)\b",
+    sales_analysis = re.search(
+        r"\b(?:ringkasan|rekap|total|omzet|pendapatan|analisis|rata-rata|"
+        r"terlaris|paling laris|tertinggi|terbanyak|top|rekomendasi|saran|strategi)\b",
         lowered,
-    ):
+    )
+    if sales_analysis and re.search(r"\b(?:penjualan|sales|produk|transaksi)\b", lowered):
         required.add("summarize_sales")
 
     if re.search(
@@ -2318,7 +2488,16 @@ def _extract_product_from_query(query: str) -> str:
         candidate,
         flags=re.IGNORECASE,
     )
-    return candidate.strip(" \t\r\n?.!,;:")
+    candidate = candidate.strip(" \t\r\n?.!,;:")
+    # Pronouns such as "produk tersebut" need conversation context; they are
+    # not valid product identifiers for a deterministic MCP fast path.
+    if re.fullmatch(
+        r"(?:produk|barang|item)?\s*(?:tersebut|itu|ini|tadi|yang sama)?",
+        candidate,
+        flags=re.IGNORECASE,
+    ):
+        return ""
+    return candidate
 
 
 def _discount_percent_from_query(query: str) -> Decimal | None:
@@ -2404,6 +2583,17 @@ def _required_tool_arguments(
             return None
         arguments["sale_id"] = int(sale_id.group(1))
 
+    if tool_name == "summarize_sales":
+        # Only explicit user-supplied dates may bound analytics; never use a
+        # model-inferred range that can hide the dataset's actual coverage.
+        explicit_dates = re.findall(r"\b20\d{2}-\d{2}-\d{2}\b", query)
+        if len(explicit_dates) >= 2:
+            return {"from_date": explicit_dates[0], "to_date": explicit_dates[1]}
+        explicit_year = re.search(r"\b(20\d{2})\b", query)
+        if explicit_year:
+            return {"from_date": f"{explicit_year.group(1)}-01-01", "to_date": f"{explicit_year.group(1)}-12-31"}
+        return {}
+
     return arguments
 
 
@@ -2460,6 +2650,121 @@ def _discount_answer_from_evidence(
             f"- Harga akhir: {format_currency_idr(final_price)}"
         )
         return answer, [str(item.get("id", ""))]
+
+    return None
+
+
+def _deterministic_mcp_answer(
+    query: str,
+    evidence: list[dict[str, Any]],
+) -> tuple[str, list[str]] | None:
+    """Format a single-tool answer only from the verified MCP payload."""
+    discount = _discount_answer_from_evidence(query, evidence)
+    if discount is not None:
+        return discount
+
+    required = _required_tools_for_query(query)
+    if len(required) != 1 or RAG_REQUIRED_PATTERN.search(query):
+        return None
+    # Recommendations require synthesis grounded in the actual aggregate, not
+    # merely returning the deterministic summary as if it were advice.
+    if re.search(r"\b(?:rekomendasi|saran|strategi)\b", query, re.IGNORECASE):
+        return None
+    tool_name = next(iter(required))
+    item = next(
+        (
+            candidate for candidate in evidence
+            if candidate.get("kind") == "mcp"
+            and (candidate.get("citation") or {}).get("tool") == tool_name
+        ),
+        None,
+    )
+    if item is None:
+        return None
+    try:
+        payload = json.loads(str(item.get("text", "")))
+    except (TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        return None
+
+    evidence_id = str(item.get("id", ""))
+    if not evidence_id:
+        return None
+    product = str(payload.get("product_name") or "Produk")
+
+    if tool_name == "get_product_price":
+        price = payload.get("selling_price_idr")
+        if type(price) is not int or price < 0:
+            return None
+        return f"Harga {product} adalah {format_currency_idr(price)}.", [evidence_id]
+
+    if tool_name == "get_product_stock":
+        stock = payload.get("current_stock")
+        threshold = payload.get("stock_threshold")
+        if type(stock) is not int or stock < 0 or type(threshold) is not int or threshold < 0:
+            return None
+        answer = f"Stok {product} saat ini {stock} unit."
+        if payload.get("low_stock") is True:
+            answer += " Jumlahnya sudah mencapai atau di bawah ambang stok minimum."
+        return answer, [evidence_id]
+
+    if tool_name == "summarize_sales":
+        try:
+            count = int(payload["sale_count"])
+            units = int(payload["units_sold"])
+            revenue = int(payload["revenue_idr"])
+            average = int(payload["average_transaction_value_idr"])
+            period_start = str(payload["period_start"])
+            period_end = str(payload["period_end"])
+            period_days = int(payload["period_days"])
+            dataset_start = str(payload["dataset_period_start"])
+            dataset_end = str(payload["dataset_period_end"])
+            dataset_days = int(payload["dataset_period_days"])
+            if period_start and period_end:
+                actual_days = (date.fromisoformat(period_end) - date.fromisoformat(period_start)).days + 1
+                if actual_days != period_days:
+                    return None
+        except (KeyError, TypeError, ValueError):
+            return None
+        if min(count, units, revenue, average, period_days, dataset_days) < 0:
+            return None
+        if not count:
+            return "Tidak ada catatan penjualan pada periode yang diminta.", [evidence_id]
+
+        answer = (
+            f"Untuk periode {period_start}–{period_end}, "
+            f"tercatat {count} baris penjualan dengan {units} unit terjual dan "
+            f"omzet {format_currency_idr(revenue)}. Rata-rata nilai per baris "
+            f"penjualan adalah {format_currency_idr(average)}."
+        )
+        top_units = payload.get("top_product_by_units")
+        if isinstance(top_units, dict) and top_units.get("product_name"):
+            quantity = top_units.get("quantity_sold")
+            if type(quantity) is not int or quantity < 0:
+                return None
+            answer += (
+                f" Produk terlaris berdasarkan volume: {top_units['product_name']} "
+                f"({quantity} unit)."
+            )
+        top_revenue = payload.get("top_product_by_revenue")
+        if isinstance(top_revenue, dict) and top_revenue.get("product_name"):
+            amount = top_revenue.get("revenue_idr")
+            if type(amount) is not int or amount < 0:
+                return None
+            answer += (
+                f" Produk dengan omzet tertinggi: {top_revenue['product_name']} "
+                f"({format_currency_idr(amount)})."
+            )
+        if re.search(r"\b(?:setahun|satu tahun|12 bulan|tahun terakhir|last year)\b", query, re.I):
+            if dataset_start and dataset_end and dataset_days < 365:
+                answer += (
+                    f" Catatan cakupan: data SmartBiz yang tersedia hanya "
+                    f"{dataset_start}–{dataset_end} ({dataset_days} hari), bukan satu tahun penuh."
+                )
+            elif dataset_start and dataset_end:
+                answer += f" Rentang data yang tersedia: {dataset_start}–{dataset_end}."
+        return answer, [evidence_id]
 
     return None
 
@@ -2612,7 +2917,7 @@ def _numeric_claims_supported(
         if re.search(r"\b(?:percent(?:age)?|persen|discount_percent)\b|%", lowered):
             return "percentage"
         if re.search(
-            r"\b(?:stok|stock|inventory|persediaan|quantity|qty|unit|count)\b",
+            r"\b(?:stok|stock|inventory|persediaan|quantity|qty|units?|baris|count|hari|days?)\b",
             lowered,
         ):
             return "quantity"

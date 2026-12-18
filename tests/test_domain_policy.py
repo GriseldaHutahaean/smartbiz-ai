@@ -54,6 +54,25 @@ def test_relevant_smartbiz_evidence_is_sufficient_for_paraphrased_intents():
         assert result["sufficient"] is True
 
 
+def test_multi_intent_query_requires_evidence_for_every_intent():
+    query = "Bagaimana pencatatan transaksi penjualan dan pengelolaan stok barang?"
+    accounting = {
+        "text": "Bukti transaksi penjualan dicatat pada buku keuangan usaha.",
+    }
+    inventory = {
+        "text": "Petugas mencocokkan stok fisik dengan kartu persediaan.",
+    }
+
+    partial = assess_evidence_sufficiency(query, [accounting])
+    complete = assess_evidence_sufficiency(query, [accounting, inventory])
+
+    assert partial["sufficient"] is False
+    assert partial["query_intents"] == ["accounting", "inventory"]
+    assert partial["matched_intents"] == ["accounting"]
+    assert complete["sufficient"] is True
+    assert complete["matched_intents"] == ["accounting", "inventory"]
+
+
 def test_mixed_supported_and_unsupported_clauses_keep_supported_intent_only():
     result = assess_evidence_sufficiency(
         "Bagaimana mencatat transaksi penjualan usaha kecil, lalu berapa tarif pajak terbaru?",

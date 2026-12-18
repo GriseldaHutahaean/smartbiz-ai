@@ -105,19 +105,31 @@ def assess_evidence_sufficiency(
         text = item.get("text")
         if not isinstance(text, str) or not text.strip():
             continue
+<<<<<<< Updated upstream
         evidence_intents = _text_intents(text.casefold())
         if overview_request:
             matched.update(business_intents & evidence_intents)
         else:
             matched.update(intents & evidence_intents)
+=======
+        matched.update(intents & _text_intents(text.casefold()))
+    # A multi-domain question is only answerable when retrieval supports every
+    # recognized intent. Accepting an intersection here allowed one relevant
+    # chunk (e.g. accounting) to stand in for a separate inventory procedure.
+    sufficient = bool(intents) and intents.issubset(matched)
+>>>>>>> Stashed changes
     return {
-        "sufficient": bool(matched),
+        "sufficient": sufficient,
         "query_intents": sorted(intents),
         "matched_intents": sorted(matched),
         "reason": (
-            "retrieved evidence matches a supported SmartBiz intent"
-            if matched
-            else "no supported query intent is substantiated by retrieved evidence"
+            "retrieved evidence substantiates every supported query intent"
+            if sufficient
+            else (
+                "retrieved evidence does not substantiate every supported query intent"
+                if matched
+                else "no supported query intent is substantiated by retrieved evidence"
+            )
         ),
     }
 

@@ -367,8 +367,11 @@ def test_streaming_mcp_only_with_real_mcp_and_actual_status():
         assert selector_update["choices"] == []
         assert "Belum ada sitasi RAG" in detail_md
         assert "get_product_stock" in trace_md
-        assert "Observation:" in trace_md
+        assert "Evidence dan referensi tersedia" in trace_md
+        assert "decision_summary" not in trace_md
+        assert "thought" not in trace_md.lower()
         assert any(step.get("tool") == "get_product_stock" for step in trace_json)
+        assert all("arguments" not in step and "observation" not in step for step in trace_json)
 
     asyncio.run(run())
 
@@ -497,8 +500,20 @@ def test_streaming_preserves_grounding_when_validation_fails():
         async def draft_answer(self, query: str, evidence: list[dict[str, Any]]) -> dict[str, Any]:
             return {
                 "answer": "Harga rahasia tidak berdasar Rp999.000.",
-                "evidence_ids": ["invented-citation"],
+                "evidence_ids": [item["id"] for item in evidence],
             }
+
+    class GroundedRAGFixture:
+        def retrieve(self, query: str, *, top_k: int, similarity_threshold: float) -> dict[str, Any]:
+            item = {
+                "id": "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_test",
+                "text": "Pencatatan transaksi penjualan dilakukan berdasarkan bukti transaksi.",
+                "source_file": "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf",
+                "section": "Prosedur",
+                "similarity": 0.9,
+            }
+            return {"status": "accepted", "top_similarity": 0.9,
+                    "evidence": [item], "candidates": [item]}
 
     def scripted_core_factory() -> AgentCore:
         model = LeakAttemptModel(
@@ -508,15 +523,16 @@ def test_streaming_preserves_grounding_when_validation_fails():
                     "tool_name": "get_product_price",
                     "arguments": {"product": "P001"},
                 },
+                {"action": "retrieve", "retrieval_query": "prosedur pencatatan transaksi penjualan"},
                 {"action": "answer"},
             ]
         )
-        return AgentCore(model=model, rag=object())
+        return AgentCore(model=model, rag=GroundedRAGFixture())
 
     async def run() -> None:
         frames = await _collect_frames(
             stream_chat_response(
-                "Berapa harga Kopi Susu Gula Aren?",
+                "Berapa harga Kopi Susu Gula Aren dan bagaimana prosedur pencatatan transaksi penjualan berdasarkan pedoman?",
                 [],
                 query_stream_fn=lambda q, **kwargs: stream_smartbiz_query(
                     q,

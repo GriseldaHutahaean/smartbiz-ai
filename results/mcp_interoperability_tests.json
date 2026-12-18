@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T02:17:38.848438+00:00",
+  "generated_at": "2026-12-18T07:31:42.125432+00:00",
   "transport": "MCP stdio ClientSession",
   "dataset": "data/smartbiz_json/*.json (read-only)",
   "summary": {
@@ -122,7 +122,7 @@
           }
         }
       },
-      "latency_ms": 0.09,
+      "latency_ms": 0.07,
       "status": "PASS",
       "error": null
     },
@@ -152,7 +152,7 @@
         "stock_threshold": 20,
         "low_stock": true
       },
-      "latency_ms": 24.64,
+      "latency_ms": 24.82,
       "status": "PASS",
       "error": null
     },
@@ -180,7 +180,7 @@
         "stock_threshold": 20,
         "low_stock": true
       },
-      "latency_ms": 21.43,
+      "latency_ms": 24.33,
       "status": "PASS",
       "error": null
     },
@@ -207,7 +207,7 @@
           "message": "product harus berupa string."
         }
       },
-      "latency_ms": 11.46,
+      "latency_ms": 12.81,
       "status": "PASS",
       "error": null
     },
@@ -234,7 +234,7 @@
           "message": "ID atau nama produk mengandung karakter tidak valid."
         }
       },
-      "latency_ms": 8.3,
+      "latency_ms": 8.97,
       "status": "PASS",
       "error": null
     },
@@ -261,7 +261,7 @@
           "message": "Masukkan ID atau nama produk (1-100 karakter)."
         }
       },
-      "latency_ms": 9.64,
+      "latency_ms": 9.01,
       "status": "PASS",
       "error": null
     },
@@ -288,7 +288,7 @@
           "message": "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products untuk melihat ID dan nama produk yang valid."
         }
       },
-      "latency_ms": 9.4,
+      "latency_ms": 12.45,
       "status": "PASS",
       "error": null
     },
@@ -315,7 +315,7 @@
           "message": "Masukkan ID atau nama produk (1-100 karakter)."
         }
       },
-      "latency_ms": 8.95,
+      "latency_ms": 11.83,
       "status": "PASS",
       "error": null
     },
@@ -342,7 +342,7 @@
           "message": "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products untuk melihat ID dan nama produk yang valid."
         }
       },
-      "latency_ms": 8.37,
+      "latency_ms": 9.25,
       "status": "PASS",
       "error": null
     },
@@ -365,7 +365,7 @@
           "message": "Argumen wajib tidak lengkap."
         }
       },
-      "latency_ms": 8.07,
+      "latency_ms": 9.95,
       "status": "PASS",
       "error": null
     },
@@ -394,7 +394,7 @@
           "message": "Argumen berisi field yang tidak diizinkan."
         }
       },
-      "latency_ms": 7.95,
+      "latency_ms": 10.23,
       "status": "PASS",
       "error": null
     },
@@ -424,7 +424,7 @@
         "hpp_idr": 8000,
         "production_cost_idr": 2000
       },
-      "latency_ms": 14.93,
+      "latency_ms": 24.54,
       "status": "PASS",
       "error": null
     },
@@ -451,7 +451,7 @@
           "message": "product harus berupa string."
         }
       },
-      "latency_ms": 7.56,
+      "latency_ms": 10.38,
       "status": "PASS",
       "error": null
     },
@@ -478,7 +478,7 @@
           "message": "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products untuk melihat ID dan nama produk yang valid."
         }
       },
-      "latency_ms": 8.17,
+      "latency_ms": 10.3,
       "status": "PASS",
       "error": null
     },
@@ -501,7 +501,7 @@
           "message": "Argumen wajib tidak lengkap."
         }
       },
-      "latency_ms": 7.49,
+      "latency_ms": 10.5,
       "status": "PASS",
       "error": null
     },
@@ -530,7 +530,7 @@
           "message": "Argumen berisi field yang tidak diizinkan."
         }
       },
-      "latency_ms": 8.3,
+      "latency_ms": 8.28,
       "status": "PASS",
       "error": null
     },
@@ -559,9 +559,11 @@
         "product_name": "Kopi Susu Gula Aren",
         "original_price_idr": 15000,
         "discount_percent": 0.0,
-        "discounted_price_idr": 15000
+        "discount_amount_idr": 0,
+        "discounted_price_idr": 15000,
+        "calculation": "15000 × 0.0 / 100 = 0; 15000 - 0 = 15000"
       },
-      "latency_ms": 16.2,
+      "latency_ms": 15.51,
       "status": "PASS",
       "error": null
     },
@@ -590,9 +592,11 @@
         "product_name": "Kopi Susu Gula Aren",
         "original_price_idr": 15000,
         "discount_percent": 10.0,
-        "discounted_price_idr": 13500
+        "discount_amount_idr": 1500,
+        "discounted_price_idr": 13500,
+        "calculation": "15000 × 10.0 / 100 = 1500; 15000 - 1500 = 13500"
       },
-      "latency_ms": 16.1,
+      "latency_ms": 15.3,
       "status": "PASS",
       "error": null
     },
@@ -621,9 +625,11 @@
         "product_name": "Kopi Susu Gula Aren",
         "original_price_idr": 15000,
         "discount_percent": 80.0,
-        "discounted_price_idr": 3000
+        "discount_amount_idr": 12000,
+        "discounted_price_idr": 3000,
+        "calculation": "15000 × 80.0 / 100 = 12000; 15000 - 12000 = 3000"
       },
-      "latency_ms": 15.23,
+      "latency_ms": 15.12,
       "status": "PASS",
       "error": null
     },
@@ -652,7 +658,7 @@
           "message": "discount_percent harus berupa angka antara 0 sampai 80."
         }
       },
-      "latency_ms": 9.47,
+      "latency_ms": 10.79,
       "status": "PASS",
       "error": null
     },
@@ -681,7 +687,7 @@
           "message": "discount_percent harus berupa angka antara 0 sampai 80."
         }
       },
-      "latency_ms": 7.46,
+      "latency_ms": 7.91,
       "status": "PASS",
       "error": null
     },
@@ -710,7 +716,7 @@
           "message": "discount_percent harus berupa angka antara 0 sampai 80."
         }
       },
-      "latency_ms": 7.95,
+      "latency_ms": 8.55,
       "status": "PASS",
       "error": null
     },
@@ -739,7 +745,7 @@
           "message": "discount_percent harus berupa angka antara 0 sampai 80."
         }
       },
-      "latency_ms": 7.72,
+      "latency_ms": 7.08,
       "status": "PASS",
       "error": null
     },
@@ -766,7 +772,7 @@
           "message": "Argumen wajib tidak lengkap."
         }
       },
-      "latency_ms": 8.55,
+      "latency_ms": 8.31,
       "status": "PASS",
       "error": null
     },
@@ -795,7 +801,7 @@
           "message": "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products untuk melihat ID dan nama produk yang valid."
         }
       },
-      "latency_ms": 11.02,
+      "latency_ms": 7.4,
       "status": "PASS",
       "error": null
     },
@@ -826,7 +832,7 @@
           "message": "Argumen berisi field yang tidak diizinkan."
         }
       },
-      "latency_ms": 11.75,
+      "latency_ms": 8.91,
       "status": "PASS",
       "error": null
     },
@@ -851,9 +857,30 @@
         "to_date": null,
         "sale_count": 5310,
         "units_sold": 61965,
-        "revenue_idr": 815170000
+        "revenue_idr": 815170000,
+        "average_transaction_value_idr": 153516,
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "dataset_period_start": "2026-01-01",
+        "dataset_period_end": "2026-06-30",
+        "period_days": 181,
+        "dataset_period_days": 181,
+        "top_product_by_units": {
+          "product_id": "P018",
+          "product_name": "Nasi Ayam Sambal",
+          "quantity_sold": 4369,
+          "revenue_idr": 109225000,
+          "sale_count": 181
+        },
+        "top_product_by_revenue": {
+          "product_id": "P018",
+          "product_name": "Nasi Ayam Sambal",
+          "quantity_sold": 4369,
+          "revenue_idr": 109225000,
+          "sale_count": 181
+        }
       },
-      "latency_ms": 10.74,
+      "latency_ms": 29.78,
       "status": "PASS",
       "error": null
     },
@@ -884,9 +911,30 @@
         "to_date": "2027-01-02",
         "sale_count": 5310,
         "units_sold": 61965,
-        "revenue_idr": 815170000
+        "revenue_idr": 815170000,
+        "average_transaction_value_idr": 153516,
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "dataset_period_start": "2026-01-01",
+        "dataset_period_end": "2026-06-30",
+        "period_days": 181,
+        "dataset_period_days": 181,
+        "top_product_by_units": {
+          "product_id": "P018",
+          "product_name": "Nasi Ayam Sambal",
+          "quantity_sold": 4369,
+          "revenue_idr": 109225000,
+          "sale_count": 181
+        },
+        "top_product_by_revenue": {
+          "product_id": "P018",
+          "product_name": "Nasi Ayam Sambal",
+          "quantity_sold": 4369,
+          "revenue_idr": 109225000,
+          "sale_count": 181
+        }
       },
-      "latency_ms": 12.37,
+      "latency_ms": 41.79,
       "status": "PASS",
       "error": null
     },
@@ -913,7 +961,7 @@
           "message": "from_date harus berformat YYYY-MM-DD."
         }
       },
-      "latency_ms": 10.15,
+      "latency_ms": 11.88,
       "status": "PASS",
       "error": null
     },
@@ -940,7 +988,7 @@
           "message": "from_date harus berformat YYYY-MM-DD."
         }
       },
-      "latency_ms": 10.8,
+      "latency_ms": 9.39,
       "status": "PASS",
       "error": null
     },
@@ -967,7 +1015,7 @@
           "message": "Tanggal harus berupa string ISO atau null."
         }
       },
-      "latency_ms": 7.97,
+      "latency_ms": 8.93,
       "status": "PASS",
       "error": null
     },
@@ -996,7 +1044,7 @@
           "message": "Rentang tanggal tidak valid atau lebih dari 366 hari."
         }
       },
-      "latency_ms": 7.82,
+      "latency_ms": 8.73,
       "status": "PASS",
       "error": null
     },
@@ -1025,7 +1073,7 @@
           "message": "Rentang tanggal tidak valid atau lebih dari 366 hari."
         }
       },
-      "latency_ms": 8.53,
+      "latency_ms": 10.19,
       "status": "PASS",
       "error": null
     },
@@ -1052,7 +1100,7 @@
           "message": "Argumen berisi field yang tidak diizinkan."
         }
       },
-      "latency_ms": 7.54,
+      "latency_ms": 10.9,
       "status": "PASS",
       "error": null
     },
@@ -1315,7 +1363,7 @@
           }
         ]
       },
-      "latency_ms": 9.03,
+      "latency_ms": 11.79,
       "status": "PASS",
       "error": null
     },
@@ -1342,7 +1390,7 @@
           "message": "Argumen berisi field yang tidak diizinkan."
         }
       },
-      "latency_ms": 7.9,
+      "latency_ms": 12.32,
       "status": "PASS",
       "error": null
     },
@@ -1379,7 +1427,7 @@
         "selling_price_idr": 15000,
         "total_idr": 225000
       },
-      "latency_ms": 11.29,
+      "latency_ms": 11.83,
       "status": "PASS",
       "error": null
     },
@@ -1406,7 +1454,7 @@
           "message": "sale_id harus berupa bilangan bulat positif."
         }
       },
-      "latency_ms": 9.05,
+      "latency_ms": 9.95,
       "status": "PASS",
       "error": null
     },
@@ -1433,7 +1481,7 @@
           "message": "Transaksi dengan sale_id tersebut tidak tercatat pada data penjualan SmartBiz."
         }
       },
-      "latency_ms": 8.95,
+      "latency_ms": 10.43,
       "status": "PASS",
       "error": null
     },
@@ -1460,7 +1508,7 @@
           "message": "sale_id harus berupa bilangan bulat positif."
         }
       },
-      "latency_ms": 8.45,
+      "latency_ms": 10.01,
       "status": "PASS",
       "error": null
     },
@@ -1487,7 +1535,7 @@
           "message": "sale_id harus berupa bilangan bulat positif."
         }
       },
-      "latency_ms": 8.59,
+      "latency_ms": 10.76,
       "status": "PASS",
       "error": null
     },
@@ -1514,7 +1562,7 @@
           "message": "sale_id harus berupa bilangan bulat positif."
         }
       },
-      "latency_ms": 9.77,
+      "latency_ms": 11.27,
       "status": "PASS",
       "error": null
     },
@@ -1541,7 +1589,7 @@
           "message": "sale_id harus berupa bilangan bulat positif."
         }
       },
-      "latency_ms": 7.85,
+      "latency_ms": 9.77,
       "status": "PASS",
       "error": null
     },
@@ -1564,7 +1612,7 @@
           "message": "Argumen wajib tidak lengkap."
         }
       },
-      "latency_ms": 7.59,
+      "latency_ms": 11.14,
       "status": "PASS",
       "error": null
     },
@@ -1593,7 +1641,7 @@
           "message": "Argumen berisi field yang tidak diizinkan."
         }
       },
-      "latency_ms": 6.89,
+      "latency_ms": 10.85,
       "status": "PASS",
       "error": null
     }

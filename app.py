@@ -540,7 +540,8 @@ async def stream_chat_response(
     ]
 ]:
     """Stream agent progress and validated grounded output for the Gradio UI."""
-    history = list(chat_history or [])
+    prior_history = list(chat_history or [])
+    history = list(prior_history)
     cleaned = user_message.strip() if isinstance(user_message, str) else ""
 
     if not cleaned:
@@ -586,7 +587,10 @@ async def stream_chat_response(
     )
 
     final_result: dict[str, Any] | None = None
-    query_stream = query_stream_fn(cleaned)
+    query_stream = query_stream_fn(
+        cleaned,
+        conversation_history=prior_history,
+    )
     try:
         async for event in query_stream:
             event = public_payload(event)

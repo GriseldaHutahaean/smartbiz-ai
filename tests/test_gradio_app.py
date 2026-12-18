@@ -114,9 +114,15 @@ def test_suggested_query_shown_in_chat_is_exactly_the_agent_query():
             query for key, _, query in SUGGESTED_QUESTIONS if key == "sop"
         )
         received_queries: list[str] = []
+        received_histories: list[list[dict[str, str]] | None] = []
 
-        async def fake_query_stream(query: str):
+        async def fake_query_stream(
+            query: str,
+            *,
+            conversation_history: list[dict[str, str]] | None = None,
+        ):
             received_queries.append(query)
+            received_histories.append(conversation_history)
             yield {
                 "type": "result",
                 "result": {
@@ -132,13 +138,20 @@ def test_suggested_query_shown_in_chat_is_exactly_the_agent_query():
         frames = await _collect_frames(
             stream_chat_response(
                 expected_query,
-                [],
+                [
+                    {"role": "user", "content": "Berapa harga Kopi Susu Gula Aren?"},
+                    {"role": "assistant", "content": "Harganya Rp15.000."},
+                ],
                 query_stream_fn=fake_query_stream,
                 chunk_delay_seconds=0,
             )
         )
         final_history = frames[-1][1]
         assert received_queries == [expected_query]
+        assert received_histories == [[
+            {"role": "user", "content": "Berapa harga Kopi Susu Gula Aren?"},
+            {"role": "assistant", "content": "Harganya Rp15.000."},
+        ]]
         assert final_history[0] == {
             "role": "user",
             "content": expected_query,
@@ -320,8 +333,9 @@ def test_streaming_mcp_only_with_real_mcp_and_actual_status():
             stream_chat_response(
                 "Berapa stok Kopi Susu Gula Aren saat ini?",
                 [],
-                query_stream_fn=lambda q: stream_smartbiz_query(
+                query_stream_fn=lambda q, **kwargs: stream_smartbiz_query(
                     q,
+                    conversation_history=kwargs.get("conversation_history"),
                     core_factory=scripted_core_factory,
                     mcp_context_factory=connected_mcp,
                 ),
@@ -382,8 +396,9 @@ def test_streaming_rag_only_and_interactive_citations_with_real_chroma():
             stream_chat_response(
                 "Bagaimana prosedur pencatatan transaksi keuangan usaha kecil?",
                 [],
-                query_stream_fn=lambda q: stream_smartbiz_query(
+                query_stream_fn=lambda q, **kwargs: stream_smartbiz_query(
                     q,
+                    conversation_history=kwargs.get("conversation_history"),
                     core_factory=scripted_core_factory,
                     mcp_context_factory=connected_mcp,
                 ),
@@ -452,8 +467,9 @@ def test_streaming_rag_plus_mcp_combination_with_real_backends():
             stream_chat_response(
                 "Berapa harga Kopi Susu Gula Aren dan bagaimana prosedur pencatatan transaksi penjualannya berdasarkan pedoman SIAPIK?",
                 [],
-                query_stream_fn=lambda q: stream_smartbiz_query(
+                query_stream_fn=lambda q, **kwargs: stream_smartbiz_query(
                     q,
+                    conversation_history=kwargs.get("conversation_history"),
                     core_factory=scripted_core_factory,
                     mcp_context_factory=connected_mcp,
                 ),
@@ -502,8 +518,9 @@ def test_streaming_preserves_grounding_when_validation_fails():
             stream_chat_response(
                 "Berapa harga Kopi Susu Gula Aren?",
                 [],
-                query_stream_fn=lambda q: stream_smartbiz_query(
+                query_stream_fn=lambda q, **kwargs: stream_smartbiz_query(
                     q,
+                    conversation_history=kwargs.get("conversation_history"),
                     core_factory=scripted_core_factory,
                     mcp_context_factory=connected_mcp,
                 ),

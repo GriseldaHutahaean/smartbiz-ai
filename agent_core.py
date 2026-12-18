@@ -47,7 +47,7 @@ MAX_ITERATIONS = 6
 MAX_TOOL_CALLS = 4
 MAX_TOOL_RETRIES = 2
 
-MCP_TIMEOUT_SECONDS = 4.0
+MCP_TIMEOUT_SECONDS = 10.0
 GEMINI_TIMEOUT_SECONDS = 30.0
 
 THOUGHT_MAX_LENGTH = 300
@@ -294,6 +294,73 @@ class GeminiModel:
         )
 
         return await self._json_response(prompt)
+
+    async def select_answer_evidence(
+        self,
+        query: str,
+        evidence: list[dict[str, Any]],
+    ) -> list[str]:
+        """Select and validate source IDs before any answer text is streamed."""
+        prompt = (
+            "Pilih evidence_ids yang paling relevan untuk menjawab pertanyaan. "
+            "Untuk data operasional, sertakan evidence MCP yang diperlukan; "
+            "untuk SOP/pedoman, sertakan evidence RAG. Jangan membuat ID baru. "
+            "Kembalikan JSON dengan field evidence_ids berupa array string.\n\n"
+            f"Pertanyaan: {json.dumps(query, ensure_ascii=False)}\n\n"
+            f"Evidence: {json.dumps(evidence, ensure_ascii=False)}"
+        )
+        result = await self._json_response(prompt)
+        selected_ids = result.get("evidence_ids")
+        return selected_ids if isinstance(selected_ids, list) else []
+
+    async def stream_answer(
+        self,
+        query: str,
+        evidence: list[dict[str, Any]],
+    ) -> AsyncIterator[str]:
+        """Yield real text chunks from the official Gemini streaming API."""
+        from google.genai import types
+        from google.genai.errors import APIError
+
+        prompt = (
+            "Anda adalah penyusun jawaban SmartBiz AI. Jawab dalam bahasa "
+            "Indonesia hanya menggunakan evidence di bawah. Jangan menambah "
+            "fakta atau angka yang tidak didukung evidence. Jika data bisnis "
+            "diminta, sebutkan nilai dan satuannya dengan jelas. Jangan "
+            "mengungkap chain-of-thought.\n\n"
+            f"Pertanyaan: {json.dumps(query, ensure_ascii=False)}\n\n"
+            f"Evidence terverifikasi: {json.dumps(evidence, ensure_ascii=False)}"
+        )
+        try:
+            chunks = await asyncio.wait_for(
+                asyncio.to_thread(
+                    self._client.models.generate_content_stream,
+                    model=MODEL_NAME,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(temperature=0),
+                ),
+                timeout=GEMINI_TIMEOUT_SECONDS,
+            )
+            sentinel = object()
+            while True:
+                chunk = await asyncio.wait_for(
+                    asyncio.to_thread(next, chunks, sentinel),
+                    timeout=GEMINI_TIMEOUT_SECONDS,
+                )
+                if chunk is sentinel:
+                    break
+                text = getattr(chunk, "text", None)
+                if isinstance(text, str) and text:
+                    yield text
+        except (
+            APIError,
+            httpx.TransportError,
+            TimeoutError,
+            asyncio.TimeoutError,
+        ) as error:
+            raise RuntimeError(
+                "Streaming jawaban Gemini gagal atau melewati batas waktu."
+            ) from error
 
     async def draft_answer(
         self,
@@ -1699,16 +1766,83 @@ class AgentCore:
                     if discount_answer is not None:
                         answer_text, selected_ids = discount_answer
                     else:
-                        draft = await self.model.draft_answer(
-                            query,
-                            list(evidence_by_id.values()),
+                        evidence = list(evidence_by_id.values())
+                        select_evidence = getattr(
+                            self.model, "select_answer_evidence", None
                         )
+                        stream_answer = getattr(self.model, "stream_answer", None)
+                        if callable(select_evidence) and callable(stream_answer):
+                            selected_ids = await select_evidence(query, evidence)
+                            if (
+                                not selected_ids
+                                or any(
+                                    not isinstance(item, str)
+                                    or item not in evidence_by_id
+                                    for item in selected_ids
+                                )
+                            ):
+                                _log_step(
+                                    trace,
+                                    thought,
+                                    {
+                                        "iteration": iteration,
+                                        "decision_summary": (
+                                            "Pemilihan evidence sebelum streaming "
+                                            "tidak lolos validasi."
+                                        ),
+                                        "status": "evidence_validation_failed",
+                                    },
+                                )
+                                return self._result(
+                                    "refused",
+                                    "Jawaban tidak dapat diverifikasi terhadap bukti yang tersedia.",
+                                    trace,
+                                    started,
+                                )
 
-                        if not isinstance(draft, dict):
-                            draft = {}
+                            selected_evidence = [
+                                evidence_by_id[item]
+                                for item in dict.fromkeys(selected_ids)
+                            ]
+                            selected_tools = {
+                                (item.get("citation") or {}).get("tool")
+                                for item in selected_evidence
+                                if item.get("kind") == "mcp"
+                            }
+                            if not required_tools.issubset(selected_tools):
+                                return self._result(
+                                    "error",
+                                    "Maaf, saya belum memperoleh data bisnis yang diminta dari sumber SmartBiz. Silakan coba kembali nanti.",
+                                    trace,
+                                    started,
+                                )
+                            if required_rag and not any(
+                                item.get("kind") == "rag"
+                                for item in selected_evidence
+                            ):
+                                return self._result(
+                                    "refused",
+                                    "Jawaban tidak dapat diverifikasi terhadap bukti yang tersedia.",
+                                    trace,
+                                    started,
+                                )
 
-                        answer_text = draft.get("answer")
-                        selected_ids = draft.get("evidence_ids")
+                            answer_parts: list[str] = []
+                            async for part in stream_answer(query, selected_evidence):
+                                if not isinstance(part, str) or not part:
+                                    continue
+                                answer_parts.append(part)
+                                await _emit_event(
+                                    on_event,
+                                    {"type": "answer_chunk", "text": part},
+                                )
+                            answer_text = "".join(answer_parts)
+                        else:
+                            draft = await self.model.draft_answer(query, evidence)
+                            if not isinstance(draft, dict):
+                                draft = {}
+                            answer_text = draft.get("answer")
+                            selected_ids = draft.get("evidence_ids")
 
                     # ----------------------------------------
                     # VALIDASI EVIDENCE ID
@@ -2112,6 +2246,7 @@ def _required_tools_for_query(query: str) -> set[str]:
     discount_calculation = re.search(
         r"\b(?:harga|price)\b.{0,80}\b(?:diskon|discount)\b"
         r"|\b(?:setelah|sesudah|dengan)\s+(?:diskon|discount)\b"
+        r"|\b(?:diskon|discount)\b.{0,80}\b(?:harga|price|akhir|final)\b"
         r"|\b(?:berapa|hitung|kalkulasi|perhitungan)\b.{0,80}"
         r"\b(?:diskon|discount)\b",
         lowered,

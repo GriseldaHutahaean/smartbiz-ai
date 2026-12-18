@@ -219,6 +219,9 @@ def test_required_tool_classifier_separates_price_stock_discount_and_sop():
         "Berapa harga Kopi Susu Gula Aren setelah diskon 10%?"
     ) == {"calculate_product_discount"}
     assert _required_tools_for_query(
+        "Kalau ada diskon 10%, berapa harga akhirnya?"
+    ) == {"calculate_product_discount"}
+    assert _required_tools_for_query(
         "Bagaimana prosedur pencatatan transaksi penjualan?"
     ) == set()
     assert _required_tools_for_query(
@@ -509,7 +512,8 @@ def test_agent_refuses_mixed_answer_when_required_rag_citation_is_missing():
 
             assert result["status"] == "refused"
             assert not result["citations"]
-            assert result["trace"][-1]["status"] == "required_retrieval_missing"
+            assert any(step.get("action") == "retrieve" for step in result["trace"])
+            assert not any(step.get("status") == "complete" for step in result["trace"])
 
     asyncio.run(run())
 

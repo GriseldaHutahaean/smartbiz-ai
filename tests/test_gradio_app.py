@@ -152,7 +152,7 @@ def test_suggested_query_shown_in_chat_is_exactly_the_agent_query():
             {"role": "user", "content": "Berapa harga Kopi Susu Gula Aren?"},
             {"role": "assistant", "content": "Harganya Rp15.000."},
         ]]
-        assert final_history[0] == {
+        assert final_history[-2] == {
             "role": "user",
             "content": expected_query,
         }

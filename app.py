@@ -1,4 +1,4 @@
-"""Gradio web interface for the SmartBiz AI agent pipeline (Milestone 5)."""
+"""Streamlit and Gradio interfaces for the SmartBiz AI agent pipeline."""
 
 from __future__ import annotations
 
@@ -907,7 +907,20 @@ def build_demo() -> gr.Blocks:
     return demo
 
 
-demo = build_demo()
+def _running_inside_streamlit() -> bool:
+    """Distinguish Streamlit's script runner from direct Python execution."""
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+    except ImportError:
+        return False
+    return get_script_run_ctx(suppress_warning=True) is not None
 
-if __name__ == "__main__":
-    demo.queue().launch(server_name="127.0.0.1", server_port=7860)
+
+if __name__ == "__main__" and _running_inside_streamlit():
+    from streamlit_ui import render_streamlit_app
+
+    render_streamlit_app()
+else:
+    demo = build_demo()
+    if __name__ == "__main__":
+        demo.queue().launch(server_name="127.0.0.1", server_port=7860)

@@ -55,9 +55,14 @@ async def submit_workspace(message, workspace, *, query_stream_fn=None):
     from app import stream_chat_response, stream_smartbiz_query, _error_result, format_assistant_reply
     workspace = workspace or create_workspace()
     history = active_conversation(workspace)["messages"]
-    async def contextual_stream(query):
+    async def contextual_stream(query, *, conversation_history=None):
         fn = query_stream_fn or stream_smartbiz_query
-        async for event in fn(query, conversation_history=history):
+        async for event in fn(
+            query,
+            conversation_history=(
+                history if conversation_history is None else conversation_history
+            ),
+        ):
             yield event
     try:
         async for frame in stream_chat_response(message, history, query_stream_fn=contextual_stream):

@@ -21,6 +21,8 @@ from agent_core import (  # noqa: E402
     AgentCore,
     GeminiModel,
     MCPConnection,
+    _product_from_conversation_context,
+    _required_tool_arguments,
     _required_tools_for_query,
     _numeric_claims_supported,
 )
@@ -222,6 +224,22 @@ def test_required_tool_classifier_separates_price_stock_discount_and_sop():
     assert _required_tools_for_query(
         "Tampilkan ringkasan penjualan usaha saya."
     ) == {"summarize_sales"}
+
+
+def test_discount_followup_resolves_product_from_prior_price_question():
+    context = [
+        {"role": "user", "content": "Berapa harga Kopi Susu Gula Aren?"},
+        {"role": "assistant", "content": "Harganya Rp15.000."},
+    ]
+    followup = "Kalau diskon 10%, berapa harga akhirnya?"
+    product = _product_from_conversation_context(context, followup)
+    assert product == "Kopi Susu Gula Aren"
+    assert _required_tool_arguments(
+        "calculate_product_discount",
+        followup,
+        {},
+        product_fallback=product,
+    ) == {"product": "Kopi Susu Gula Aren", "discount_percent": 10.0}
 
 
 @pytest.mark.parametrize("discount_percent", [10, 20])

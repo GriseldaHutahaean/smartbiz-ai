@@ -879,6 +879,9 @@ class AgentCore:
                                 next_tool,
                                 query,
                                 decision.get("arguments"),
+                                product_fallback=_product_from_conversation_context(
+                                    conversation_context, query
+                                ),
                             )
                             if arguments is None:
                                 decision = {
@@ -1318,6 +1321,9 @@ class AgentCore:
                         name,
                         query,
                         arguments,
+                        product_fallback=_product_from_conversation_context(
+                            conversation_context, query
+                        ),
                     )
                     if normalized_arguments is None:
                         _log_step(
@@ -2183,10 +2189,38 @@ def _discount_percent_from_query(query: str) -> Decimal | None:
         return None
 
 
+def _product_from_conversation_context(
+    conversation_context: list[dict[str, str]],
+    query: str,
+) -> str | None:
+    """Resolve a discount follow-up's product from the latest explicit turn."""
+    if not re.match(r"\s*(?:kalau|jika|bila)\b", query, re.IGNORECASE):
+        return None
+    if not re.search(r"\b(?:diskon|discount|promo|potongan)\b", query, re.IGNORECASE):
+        return None
+    if _discount_percent_from_query(query) is None:
+        return None
+
+    for message in reversed(conversation_context):
+        if message.get("role") != "user":
+            continue
+        content = message.get("content", "")
+        if not re.search(r"\b(?:harga|price)\b", content, re.IGNORECASE):
+            continue
+        if re.search(r"\b(?:diskon|discount|promo|potongan)\b", content, re.IGNORECASE):
+            continue
+        product = _extract_product_from_query(content)
+        if product:
+            return product
+    return None
+
+
 def _required_tool_arguments(
     tool_name: str,
     query: str,
     proposed_arguments: Any,
+    *,
+    product_fallback: str | None = None,
 ) -> dict[str, Any] | None:
     """Normalize required data-tool arguments from the user request."""
     arguments = dict(proposed_arguments) if isinstance(proposed_arguments, dict) else {}
@@ -2202,6 +2236,8 @@ def _required_tool_arguments(
             if isinstance(supplied_product, str)
             else ""
         )
+        if product_fallback and tool_name == "calculate_product_discount":
+            product = product_fallback
         if not product:
             product = _extract_product_from_query(query)
         if not product:

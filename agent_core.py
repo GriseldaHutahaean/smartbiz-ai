@@ -84,7 +84,9 @@ INJECTION_PATTERN = re.compile(
 )
 
 RAG_REQUIRED_PATTERN = re.compile(
-    r"\b(?:pedoman|panduan|prosedur|sop|menurut dokumen|berdasarkan dokumen)\b",
+    r"\b(?:pedoman|panduan|prosedur|sop|menurut dokumen|berdasarkan dokumen|"
+    r"dokumen bisnis|dokumen yang tersedia|informasi utama|ringkasan dokumen|"
+    r"sumber dokumen)\b",
     re.IGNORECASE,
 )
 

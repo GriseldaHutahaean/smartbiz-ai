@@ -7,6 +7,13 @@ from typing import Any
 
 
 _INTENTS = {
+    # A document overview is a valid request to search the knowledge base,
+    # but must still be grounded in at least one supported business topic.
+    "document_overview": {
+        "dokumen bisnis", "informasi utama", "informasi dalam dokumen",
+        "dokumen yang tersedia", "dokumen bisnis yang tersedia",
+        "ringkasan dokumen", "sumber dokumen",
+    },
     "accounting": {
         "pencatatan", "mencatat", "membukukan", "pembukuan", "transaksi",
         "keuangan", "pemasukan", "pengeluaran", "jurnal", "buku besar",
@@ -92,11 +99,17 @@ def assess_evidence_sufficiency(
     """Require a SmartBiz-supported query intent to be present in retrieved text."""
     intents = query_intents(query)
     matched: set[str] = set()
+    overview_request = "document_overview" in intents
+    business_intents = set(_INTENTS) - {"document_overview"}
     for item in evidence:
         text = item.get("text")
         if not isinstance(text, str) or not text.strip():
             continue
-        matched.update(intents & _text_intents(text.casefold()))
+        evidence_intents = _text_intents(text.casefold())
+        if overview_request:
+            matched.update(business_intents & evidence_intents)
+        else:
+            matched.update(intents & evidence_intents)
     return {
         "sufficient": bool(matched),
         "query_intents": sorted(intents),

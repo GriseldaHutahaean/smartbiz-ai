@@ -85,3 +85,28 @@ def test_supported_evidence_still_requires_similarity_gate():
 
     assert result["accepted"] is False
     assert result["matched_intents"] == []
+
+
+def test_document_overview_requires_and_accepts_supported_business_evidence():
+    query = (
+        "Jelaskan informasi utama yang terdapat dalam dokumen bisnis yang "
+        "tersedia pada sistem. Sertakan sumber dokumen yang digunakan."
+    )
+    result = assess_evidence_sufficiency(
+        query,
+        [{"text": "Panduan pencatatan transaksi, pemasukan, dan pengeluaran usaha."}],
+    )
+
+    assert result["query_intents"] == ["document_overview"]
+    assert result["matched_intents"] == ["accounting"]
+    assert result["sufficient"] is True
+
+
+def test_document_overview_does_not_accept_unrelated_evidence():
+    query = "Jelaskan informasi utama dalam dokumen bisnis yang tersedia."
+    result = assess_evidence_sufficiency(
+        query,
+        [{"text": "Prakiraan cuaca dan jadwal pertandingan sepak bola."}],
+    )
+
+    assert result["sufficient"] is False

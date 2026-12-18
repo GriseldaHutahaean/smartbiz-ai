@@ -255,6 +255,12 @@ footer {
   overflow-x: hidden;
 }
 
+#conversation-history [role="option"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #clear-conversation {
   min-height: 40px;
   justify-content: flex-start;
@@ -438,7 +444,7 @@ footer {
   border: 1px solid #D8E2D8;
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: 0 3px 14px #244D4008;
+  box-shadow: 0 3px 14px #214E4108;
 }
 
 #workspace-composer > .form {

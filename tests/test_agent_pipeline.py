@@ -7,6 +7,7 @@ import json
 import logging
 import sys
 from pathlib import Path
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
 import pytest
@@ -20,10 +21,12 @@ from agent_core import (  # noqa: E402
     AgentCore,
     GeminiModel,
     MCPConnection,
+    _required_tools_for_query,
     _numeric_claims_supported,
 )
 from scripts.evaluate_agent import SCENARIOS, ScriptedModel  # noqa: E402
 from rag_pipeline import RAGPipeline, rerank_candidates  # noqa: E402
+from currency import format_currency_idr  # noqa: E402
 
 
 class PriceFaultProxy:
@@ -199,6 +202,178 @@ def test_mcp_server_exposes_real_tools_and_rejects_invalid_arguments():
             stock = await mcp.call_tool("get_product_stock", {"product": "P001"})
             assert stock["status"] == "ok"
             assert stock["source"].endswith("inventory_history.json")
+
+    asyncio.run(run())
+
+
+def test_required_tool_classifier_separates_price_stock_discount_and_sop():
+    assert _required_tools_for_query("Berapa harga Kopi Susu Gula Aren?") == {
+        "get_product_price"
+    }
+    assert _required_tools_for_query("Berapa stok Kopi Susu Gula Aren?") == {
+        "get_product_stock"
+    }
+    assert _required_tools_for_query(
+        "Berapa harga Kopi Susu Gula Aren setelah diskon 10%?"
+    ) == {"calculate_product_discount"}
+    assert _required_tools_for_query(
+        "Bagaimana prosedur pencatatan transaksi penjualan?"
+    ) == set()
+    assert _required_tools_for_query(
+        "Tampilkan ringkasan penjualan usaha saya."
+    ) == {"summarize_sales"}
+
+
+@pytest.mark.parametrize("discount_percent", [10, 20])
+def test_discount_uses_clean_product_input_and_deterministic_mcp_calculation(
+    discount_percent: int,
+):
+    async def run() -> None:
+        query = (
+            "Berapa harga Kopi Susu Gula Aren setelah diskon "
+            f"{discount_percent}%?"
+        )
+        async with MCPConnection() as mcp:
+            price_evidence = await mcp.call_tool(
+                "get_product_price",
+                {"product": "Kopi Susu Gula Aren"},
+            )
+            original_price = Decimal(str(price_evidence["selling_price_idr"]))
+            expected_discount = (
+                original_price * Decimal(discount_percent) / Decimal(100)
+            ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+            expected_final = original_price - expected_discount
+
+            model = ScriptedModel(
+                [
+                    {
+                        "action": "call_tool",
+                        "tool_name": "calculate_product_discount",
+                        "arguments": {
+                            "product": (
+                                "Kopi Susu Gula Aren setelah diskon "
+                                f"{discount_percent}%"
+                            ),
+                            "discount_percent": 79,
+                        },
+                    },
+                    {"action": "answer"},
+                ]
+            )
+            result = await AgentCore(model=model, rag=object()).run(query, mcp)
+
+            discount_step = next(
+                step
+                for step in result["trace"]
+                if step.get("tool") == "calculate_product_discount"
+            )
+            observation = discount_step["observation"]
+            assert result["status"] == "complete"
+            assert discount_step["arguments"] == {
+                "product": "Kopi Susu Gula Aren",
+                "discount_percent": float(discount_percent),
+            }
+            assert observation["original_price_idr"] == int(original_price)
+            assert observation["discount_amount_idr"] == int(expected_discount)
+            assert observation["discounted_price_idr"] == int(expected_final)
+            assert format_currency_idr(expected_final) in result["answer"]
+            assert format_currency_idr(expected_discount) in result["answer"]
+            assert any(
+                source["tool"] == "calculate_product_discount"
+                for source in result["sources"]
+            )
+            assert _numeric_claims_supported(
+                result["answer"],
+                [
+                    {
+                        "kind": "mcp",
+                        "text": json.dumps(observation, ensure_ascii=False),
+                    }
+                ],
+                query,
+            )
+
+    asyncio.run(run())
+
+
+def test_answer_first_price_query_is_routed_to_actual_mcp_price_tool():
+    async def run() -> None:
+        async with MCPConnection() as mcp:
+            price = await mcp.call_tool(
+                "get_product_price",
+                {"product": "Kopi Susu Gula Aren"},
+            )
+            model = ScriptedModel(
+                [{"action": "answer"}, {"action": "answer"}],
+                answer=(
+                    "Harga jual "
+                    f"{format_currency_idr(price['selling_price_idr'])}."
+                ),
+            )
+            result = await AgentCore(model=model, rag=object()).run(
+                "Berapa harga Kopi Susu Gula Aren?",
+                mcp,
+            )
+
+            assert result["status"] == "complete"
+            assert any(
+                step.get("tool") == "get_product_price"
+                and step.get("status") == "ok"
+                for step in result["trace"]
+            )
+
+    asyncio.run(run())
+
+
+def test_sop_query_is_routed_to_rag_instead_of_product_price_tool():
+    class FakeRAG:
+        def retrieve(
+            self,
+            query: str,
+            *,
+            top_k: int,
+            similarity_threshold: float,
+        ) -> dict[str, Any]:
+            evidence = {
+                "id": "SOP-15_Pencatatan-Keuangan.pdf__chunk_001",
+                "text": (
+                    "Prosedur pencatatan transaksi penjualan dilakukan "
+                    "secara kronologis dengan bukti transaksi."
+                ),
+                "source_file": "SOP-15_Pencatatan-Keuangan.pdf",
+                "section": "Pencatatan transaksi",
+                "similarity": 0.9,
+            }
+            return {
+                "status": "accepted",
+                "top_similarity": 0.9,
+                "evidence": [evidence],
+                "candidates": [evidence],
+            }
+
+    async def run() -> None:
+        query = "Bagaimana prosedur pencatatan transaksi penjualan?"
+        model = ScriptedModel(
+            [
+                {
+                    "action": "call_tool",
+                    "tool_name": "get_product_price",
+                    "arguments": {"product": "P001"},
+                },
+                {"action": "answer"},
+            ],
+            answer=(
+                "Prosedur pencatatan transaksi penjualan dilakukan "
+                "secara kronologis dengan bukti transaksi."
+            ),
+        )
+        async with MCPConnection() as mcp:
+            result = await AgentCore(model=model, rag=FakeRAG()).run(query, mcp)
+
+        assert result["status"] == "complete"
+        assert result["citations"][0]["source_file"].startswith("SOP-15")
+        assert not any(step.get("tool") == "get_product_price" for step in result["trace"])
+        assert any(step.get("action") == "retrieve" for step in result["trace"])
 
     asyncio.run(run())
 

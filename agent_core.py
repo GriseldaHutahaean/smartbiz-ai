@@ -2401,7 +2401,11 @@ def _numeric_claims_supported(
             context = " ".join(
                 (field_context, before, match.group(0), after)
             )
-            category = semantic_category(context)
+            category = (
+                "currency"
+                if re.match(r"\s*(?:Rp\.?|IDR)\s*", match.group(0), re.IGNORECASE)
+                else semantic_category(context)
+            )
             claims.append(
                 (
                     raw_number,

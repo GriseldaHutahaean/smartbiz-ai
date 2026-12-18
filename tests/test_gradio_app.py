@@ -177,6 +177,15 @@ def test_transparency_summary_includes_actual_mcp_observation_and_latency():
     assert "data/smartbiz_json/products.json" in summary
 
 
+def test_assistant_presentation_formats_money_but_preserves_stock_units():
+    assert format_assistant_reply(
+        {
+            "status": "complete",
+            "answer": "Harga jual 25000; stok saat ini 14 unit.",
+        }
+    ) == "Harga jual Rp25.000; stok saat ini 14 unit."
+
+
 def test_empty_input_is_handled_safely():
     async def run() -> None:
         result = await run_smartbiz_query("   ")

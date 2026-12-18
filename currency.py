@@ -14,7 +14,7 @@ _IMPLICIT_CURRENCY = re.compile(
     r"(?P<label>\b(?:harga(?:\s+(?:jual|awal|asli|akhir))?|hpp|"
     r"biaya(?:\s+produksi)?|pendapatan|omzet|revenue|"
     r"diskon(?:\s+nominal)?)\b\s*(?:(?:adalah|sebesar|:|=)\s*)?)"
-    r"(?P<amount>[+-]?\d+(?:[.,]\d+)*)(?![\w.,]|\s*%)",
+    r"(?P<amount>[+-]?\d+(?:[.,]\d+)*)(?!\w|\s*%)",
     re.IGNORECASE,
 )
 

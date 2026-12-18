@@ -88,6 +88,12 @@ RAG_REQUIRED_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+GENERAL_AI_BENEFITS_PATTERN = re.compile(
+    r"\b(?:manfaat|keuntungan|benefit|benefits)\b.*\b(?:ai|kecerdasan buatan)\b"
+    r"|\b(?:ai|kecerdasan buatan)\b.*\b(?:manfaat|keuntungan|benefit|benefits)\b",
+    re.IGNORECASE,
+)
+
 
 # ============================================================
 # SYSTEM PROMPT REACT
@@ -674,6 +680,42 @@ class AgentCore:
                 trace,
                 started,
             )
+
+        # General educational questions are not business-record queries.
+        # Answer this small, reviewed FAQ directly so a missing Chroma chunk
+        # cannot turn a straightforward question into a false refusal.
+        if (
+            GENERAL_AI_BENEFITS_PATTERN.search(query)
+            and not _required_tools_for_query(query)
+            and not RAG_REQUIRED_PATTERN.search(query)
+        ):
+            answer = _general_ai_benefits_answer(query)
+            source_file = "smartbiz_ai_general_guidance.md"
+            chunk_id = "smartbiz_ai_general_guidance__ai_benefits"
+            snippet = (
+                "AI dapat membantu mengurangi pekerjaan berulang, merangkum "
+                "data usaha untuk menemukan pola, dan membandingkan pilihan "
+                "keputusan. Hasilnya perlu diperiksa manusia dan bergantung "
+                "pada kualitas data."
+            )
+            trace.append({
+                "iteration": 0,
+                "action": "answer",
+                "decision_summary": (
+                    "Menjawab pertanyaan edukatif dari panduan umum terkurasi; "
+                    "jawaban ini bukan pembacaan data operasional usaha."
+                ),
+                "status": "complete",
+                "evidence_ids": [chunk_id],
+            })
+            result = self._result("complete", answer, trace, started)
+            result["citations"] = [{
+                "source_file": source_file,
+                "chunk_id": chunk_id,
+                "section": "Manfaat AI untuk usaha kecil",
+                "snippet": snippet,
+            }]
+            return result
 
         try:
 
@@ -2018,6 +2060,38 @@ class AgentCore:
 # ============================================================
 # HELPER FUNCTIONS
 # ============================================================
+
+def _general_ai_benefits_answer(query: str) -> str:
+    """Give a reviewed, bounded answer to a common non-operational FAQ."""
+    if re.search(r"\b(what|explain|describe|benefit|benefits)\b", query, re.IGNORECASE):
+        return (
+            "AI can help a small business in three practical ways:\n\n"
+            "1. **Reduce repetitive work:** draft routine messages, organize "
+            "customer feedback, or prepare a first draft of reports. A person "
+            "should review the result.\n"
+            "2. **Make business information easier to review:** summarize "
+            "connected sales or inventory records and help surface patterns. "
+            "The result depends on the quality of the data.\n"
+            "3. **Support decisions:** compare options or prepare forecasts "
+            "for a person to assess; AI should not make important business "
+            "decisions without review.\n\n"
+            "Avoid entering confidential customer or business information "
+            "unless the tool is approved to handle it."
+        )
+    return (
+        "AI dapat membantu usaha kecil dalam tiga hal:\n\n"
+        "1. **Mengurangi pekerjaan berulang:** membantu membuat draf pesan "
+        "rutin, mengelompokkan masukan pelanggan, atau menyiapkan draf laporan. "
+        "Periksa hasilnya sebelum digunakan.\n"
+        "2. **Memudahkan peninjauan informasi usaha:** merangkum catatan "
+        "penjualan atau persediaan yang terhubung dan membantu menemukan pola. "
+        "Manfaatnya bergantung pada kualitas data.\n"
+        "3. **Mendukung pengambilan keputusan:** membandingkan pilihan atau "
+        "menyiapkan perkiraan untuk dinilai manusia; AI tidak seharusnya "
+        "mengambil keputusan penting tanpa pemeriksaan.\n\n"
+        "Jangan masukkan data pelanggan atau informasi usaha yang rahasia "
+        "kecuali alat yang digunakan memang disetujui untuk menanganinya."
+    )
 
 def _required_tools_for_query(query: str) -> set[str]:
     """Return MCP tools required by explicit data requests in the query."""

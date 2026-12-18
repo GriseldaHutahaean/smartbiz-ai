@@ -242,6 +242,37 @@ def test_discount_followup_resolves_product_from_prior_price_question():
     ) == {"product": "Kopi Susu Gula Aren", "discount_percent": 10.0}
 
 
+def test_discount_followup_overrides_model_clarification_with_mcp_call():
+    async def run() -> None:
+        context = [
+            {"role": "user", "content": "Berapa harga Kopi Susu Gula Aren?"},
+            {"role": "assistant", "content": "Harga jual Kopi Susu Gula Aren adalah Rp15.000."},
+        ]
+        model = ScriptedModel([
+            {"action": "clarify", "clarification": "Produk apa?"},
+            {"action": "answer"},
+        ])
+        async with MCPConnection() as mcp:
+            result = await AgentCore(model=model, rag=object()).run(
+                "Kalau ada diskon 10%, berapa harga akhirnya?",
+                mcp,
+                conversation_history=context,
+            )
+
+        assert result["status"] == "complete"
+        discount_step = next(
+            step for step in result["trace"]
+            if step.get("tool") == "calculate_product_discount"
+        )
+        assert discount_step["arguments"] == {
+            "product": "Kopi Susu Gula Aren",
+            "discount_percent": 10.0,
+        }
+        assert "Rp13.500" in result["answer"]
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("discount_percent", [10, 20])
 def test_discount_uses_clean_product_input_and_deterministic_mcp_calculation(
     discount_percent: int,

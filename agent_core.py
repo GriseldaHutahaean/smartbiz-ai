@@ -850,8 +850,17 @@ class AgentCore:
                     for item in trace
                 )
                 missing_tools = required_tools - available_tools
+                context_product = _product_from_conversation_context(
+                    conversation_context, query
+                )
 
-                if action not in {"clarify", "refuse"}:
+                if action != "refuse" and (
+                    action != "clarify"
+                    or (
+                        "calculate_product_discount" in missing_tools
+                        and context_product is not None
+                    )
+                ):
                     proposed_tool = decision.get("tool_name")
                     if (
                         action == "call_tool"
@@ -879,9 +888,7 @@ class AgentCore:
                                 next_tool,
                                 query,
                                 decision.get("arguments"),
-                                product_fallback=_product_from_conversation_context(
-                                    conversation_context, query
-                                ),
+                                product_fallback=context_product,
                             )
                             if arguments is None:
                                 decision = {
@@ -1321,9 +1328,7 @@ class AgentCore:
                         name,
                         query,
                         arguments,
-                        product_fallback=_product_from_conversation_context(
-                            conversation_context, query
-                        ),
+                        product_fallback=context_product,
                     )
                     if normalized_arguments is None:
                         _log_step(

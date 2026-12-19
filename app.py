@@ -547,13 +547,9 @@ async def stream_chat_response(
     ]
 ]:
     """Stream agent progress and validated grounded output for the Gradio UI."""
-<<<<<<< Updated upstream
     prior_history = list(chat_history or [])
     history = list(prior_history)
-=======
     request_started = time.perf_counter()
-    history = list(chat_history or [])
->>>>>>> Stashed changes
     cleaned = user_message.strip() if isinstance(user_message, str) else ""
 
     if not cleaned:
@@ -599,15 +595,14 @@ async def stream_chat_response(
     )
 
     final_result: dict[str, Any] | None = None
-<<<<<<< Updated upstream
-    query_stream = query_stream_fn(
-        cleaned,
-        conversation_history=prior_history,
-    )
-=======
     progress_ttft_ms = (time.perf_counter() - request_started) * 1000
-    query_stream = query_stream_fn(cleaned)
->>>>>>> Stashed changes
+    if query_stream_fn is stream_smartbiz_query:
+        query_stream = query_stream_fn(
+            cleaned,
+            conversation_history=prior_history,
+        )
+    else:
+        query_stream = query_stream_fn(cleaned)
     try:
         async for event in query_stream:
             event = public_payload(event)

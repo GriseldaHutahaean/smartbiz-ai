@@ -85,21 +85,15 @@ INJECTION_PATTERN = re.compile(
 )
 
 RAG_REQUIRED_PATTERN = re.compile(
-<<<<<<< Updated upstream
-    r"\b(?:pedoman|panduan|prosedur|sop|menurut dokumen|berdasarkan dokumen|"
-    r"dokumen bisnis|dokumen yang tersedia|informasi utama|ringkasan dokumen|"
-    r"sumber dokumen)\b",
+    r"\b(?:pedoman|panduan|prosedur|sop|kebijakan|komplain|keluhan|refund|"
+    r"retur|pengembalian|menurut dokumen|berdasarkan dokumen|dokumen bisnis|"
+    r"dokumen yang tersedia|informasi utama|ringkasan dokumen|sumber dokumen)\b",
     re.IGNORECASE,
 )
 
 GENERAL_AI_BENEFITS_PATTERN = re.compile(
     r"\b(?:manfaat|keuntungan|benefit|benefits)\b.*\b(?:ai|kecerdasan buatan)\b"
     r"|\b(?:ai|kecerdasan buatan)\b.*\b(?:manfaat|keuntungan|benefit|benefits)\b",
-=======
-    r"\b(?:pedoman|panduan|prosedur|sop|kebijakan|komplain|keluhan|refund|"
-    r"retur|pengembalian|menurut dokumen|berdasarkan dokumen)\b",
->>>>>>> Stashed changes
-    re.IGNORECASE,
 )
 
 
@@ -1914,16 +1908,20 @@ class AgentCore:
                     if deterministic_answer is not None:
                         answer_text, selected_ids = deterministic_answer
                     else:
-<<<<<<< Updated upstream
                         evidence = list(evidence_by_id.values())
                         select_evidence = getattr(
                             self.model, "select_answer_evidence", None
                         )
                         stream_answer = getattr(self.model, "stream_answer", None)
                         if callable(select_evidence) and callable(stream_answer):
-                            selected_ids = await select_evidence(query, evidence)
+                            selection_started = time.perf_counter()
+                            try:
+                                selected_ids = await select_evidence(query, evidence)
+                            finally:
+                                record_stage("gemini", selection_started)
                             if (
-                                not selected_ids
+                                not isinstance(selected_ids, list)
+                                or not selected_ids
                                 or any(
                                     not isinstance(item, str)
                                     or item not in evidence_by_id
@@ -1948,17 +1946,6 @@ class AgentCore:
                                     trace,
                                     started,
                                 )
-=======
-                        draft_started = time.perf_counter()
-                        try:
-                            draft = await self.model.draft_answer(
-                                query,
-                                list(evidence_by_id.values()),
-                            )
-                        finally:
-                            record_stage("gemini", draft_started)
->>>>>>> Stashed changes
-
                             selected_evidence = [
                                 evidence_by_id[item]
                                 for item in dict.fromkeys(selected_ids)
@@ -1987,17 +1974,21 @@ class AgentCore:
                                 )
 
                             answer_parts: list[str] = []
-                            async for part in stream_answer(query, selected_evidence):
-                                if not isinstance(part, str) or not part:
-                                    continue
-                                answer_parts.append(part)
-                                await _emit_event(
-                                    on_event,
-                                    {"type": "answer_chunk", "text": part},
-                                )
+                            stream_started = time.perf_counter()
+                            try:
+                                async for part in stream_answer(query, selected_evidence):
+                                    if not isinstance(part, str) or not part:
+                                        continue
+                                    answer_parts.append(part)
+                            finally:
+                                record_stage("gemini", stream_started)
                             answer_text = "".join(answer_parts)
                         else:
-                            draft = await self.model.draft_answer(query, evidence)
+                            draft_started = time.perf_counter()
+                            try:
+                                draft = await self.model.draft_answer(query, evidence)
+                            finally:
+                                record_stage("gemini", draft_started)
                             if not isinstance(draft, dict):
                                 draft = {}
                             answer_text = draft.get("answer")

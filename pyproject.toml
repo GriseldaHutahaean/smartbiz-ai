@@ -17,3 +17,6 @@ dependencies = [
     "sentence-transformers>=3.4,<4",
     "streamlit>=1.40",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

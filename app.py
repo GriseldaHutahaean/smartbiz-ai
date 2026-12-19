@@ -475,6 +475,14 @@ def format_react_trace_summary(trace: list[dict[str, Any]] | None) -> str:
         status = step.get("status", "unknown")
         lines.append(f"**Langkah {idx} · `{action}` · `{status}`**")
 
+        summary = step.get("decision_summary")
+        if isinstance(summary, str):
+            cleaned_summary = " ".join(summary.split())
+            if cleaned_summary and "thought" not in cleaned_summary.lower() and "decision_summary" not in cleaned_summary.lower():
+                if len(cleaned_summary) > 200:
+                    cleaned_summary = cleaned_summary[:199].rstrip() + "…"
+                lines.append(f"- **Ringkasan:** {cleaned_summary}")
+
         if step.get("tool"):
             latency = step.get("latency_ms")
             latency_text = f" | {latency:.0f} ms" if isinstance(latency, (int, float)) else ""
@@ -512,7 +520,29 @@ def _chunk_text_for_stream(text: str, words_per_chunk: int = STREAM_CHUNK_SIZE_W
 
 
 def _format_live_progress(event: dict[str, Any]) -> str:
-    """Keep progress generic; execution details are summarized separately."""
+    """Format a safe, informative live progress message for the Gradio chat stream."""
+    event_type = event.get("type")
+    if event_type == "stage":
+        message = str(event.get("message") or "").strip()
+        if message:
+            return f"_{message}_"
+    elif event_type == "mcp_ready":
+        tool_count = len(event.get("tools") or [])
+        return f"_MCP terhubung ({tool_count} tool siap). Menyusun langkah agen..._"
+    elif event_type == "decision":
+        iteration = event.get("iteration", "-")
+        action = event.get("action") or "-"
+        return f"_Iterasi {iteration}: menentukan aksi `{action}`..._"
+    elif event_type == "step":
+        action = event.get("action")
+        if action == "call_tool":
+            tool_name = event.get("tool") or "-"
+            status = event.get("status") or "running"
+            return f"_Menjalankan tool MCP `{tool_name}` ({status})..._"
+        if action == "retrieve":
+            return "_Mengambil dokumen pengetahuan (RAG)..._"
+    elif event_type == "answer_chunk" and event.get("text"):
+        return "_Menyusun jawaban terverifikasi..._"
     return "_Sedang menyiapkan jawaban dari sumber bisnis terverifikasi..._"
 
 
@@ -602,7 +632,10 @@ async def stream_chat_response(
             conversation_history=prior_history,
         )
     else:
-        query_stream = query_stream_fn(cleaned)
+        query_stream = query_stream_fn(
+            cleaned,
+            conversation_history=prior_history,
+        )
     try:
         async for event in query_stream:
             event = public_payload(event)
@@ -796,6 +829,7 @@ def build_demo() -> gr.Blocks:
                 '<header class="workspace-brand"><span class="brand-mark" aria-hidden="true">S</span>'
                 '<strong>SmartBiz AI</strong><span class="brand-caption">AI business workspace</span></header>',
                 elem_id="workspace-brand",
+                padding=True,
             )
             sidebar_toggle = gr.Button(
                 "Collapse sidebar", elem_id="sidebar-toggle", scale=0
@@ -840,14 +874,16 @@ def build_demo() -> gr.Blocks:
                                 '<span class="eyebrow">YOUR BUSINESS, WITH MORE CLARITY</span>'
                                 '<h1>Hey, I\'m <span class="mint-word">SmartBiz.</span> How can I help your business today?</h1>'
                                 '<p>Your intelligent companion for smarter business decisions.</p></section>',
-                                elem_id="welcome-copy-frame")
+                                elem_id="welcome-copy-frame",
+                                padding=True)
                         with gr.Row(elem_id="prompt-suggestions"):
                             suggestion_buttons = {
                                 key: gr.Button(label, elem_classes=["suggestion-pill"])
                                 for key, label, _ in SUGGESTED_QUESTIONS
                             }
                     chatbot = gr.Chatbot(label="Conversation", type="messages", height=380,
-                                         show_label=False, elem_id="workspace-chat", show_copy_button=True, visible=False)
+                                         show_label=False, elem_id="workspace-chat",
+                                         allow_tags=False, visible=False)
                     with gr.Row(elem_id="workspace-composer"):
                         msg_input = gr.Textbox(label="Your message", show_label=False,
                                                placeholder="Ask anything about your business...", lines=2, max_lines=6,
@@ -855,16 +891,16 @@ def build_demo() -> gr.Blocks:
                         send_btn = gr.Button("↑", variant="primary", scale=1, min_width=52, elem_id="send-message")
                     gr.Markdown("Grounded in your business data. Review sources and execution details below.",
                                 elem_classes=["quiet-note"])
-                    with gr.Accordion("Sources & transparency", open=False, elem_id="transparency"):
-                        with gr.Accordion("System & live tool status", open=False):
+                    with gr.Accordion("Sources & transparency", open=False, elem_id="transparency") as transparency_accordion:
+                        with gr.Accordion("System & live tool status", open=True):
                             status_panel = gr.Markdown("_Menunggu pertanyaan pengguna..._")
-                        with gr.Accordion("Knowledge sources & citations", open=False):
+                        with gr.Accordion("Knowledge sources & citations", open=True):
                             citations_panel = gr.Markdown("_Belum ada sitasi dokumen RAG._")
                             citation_selector = gr.Dropdown(label="Inspect a citation", choices=[], value=None,
                                                            interactive=True, elem_id="citation-selector")
                             citation_detail_panel = gr.Markdown(
                                 "_Pilih sitasi RAG untuk melihat detail dokumen, chunk ID, dan verifikasi sumber._")
-                        with gr.Accordion("Execution summary (ReAct)", open=False) as react_accordion:
+                        with gr.Accordion("Execution summary (ReAct)", open=True) as react_accordion:
                             trace_summary_panel = gr.Markdown("_Belum ada jejak eksekusi ReAct._")
                             with gr.Accordion("Rincian eksekusi aman", open=False):
                                 trace_panel = gr.JSON(label="Ringkasan operasional")
@@ -903,41 +939,47 @@ def build_demo() -> gr.Blocks:
 
         submission = gr.on(
             triggers=[send_btn.click, msg_input.submit], fn=lambda: set_controls(False),
-            inputs=None, outputs=controls, queue=False, api_name=False,
+            inputs=None, outputs=controls, queue=False, api_name=None,
+        ).then(
+            fn=lambda: gr.update(open=True),
+            inputs=None,
+            outputs=transparency_accordion,
+            queue=False,
+            api_name=None,
         ).then(fn=submit_visible, inputs=[msg_input, workspace], outputs=workspace_outputs,
-               concurrency_id="workspace-mutations", concurrency_limit=1, api_name=False)
+               concurrency_id="workspace-mutations", concurrency_limit=1, api_name=None)
         # .then also runs on failure, so a failed request does not strand disabled controls.
         submission.then(fn=lambda: set_controls(True), inputs=None, outputs=controls,
-                        queue=False, api_name=False)
+                        queue=False, api_name=None)
         for button, (_, _, prompt) in zip(
             suggestion_buttons.values(),
             SUGGESTED_QUESTIONS,
         ):
             button.click(fn=lambda text=prompt: text, inputs=None, outputs=msg_input,
-                         queue=False, api_name=False)
+                         queue=False, api_name=None)
         for button, (_, _, prompt) in zip(sidebar_shortcuts.values(), SUGGESTED_QUESTIONS):
             button.click(fn=lambda text=prompt: text, inputs=None, outputs=msg_input,
-                         queue=False, api_name=False)
+                         queue=False, api_name=None)
         for trigger, callback, inputs in [
             (new_btn.click, new_visible, [workspace]),
             (clear_btn.click, clear_visible, [workspace]),
             (conversation.input, switch_visible, [conversation, workspace]),
         ]:
             trigger(fn=callback, inputs=inputs, outputs=workspace_outputs,
-                    concurrency_id="workspace-mutations", concurrency_limit=1, api_name=False)
+                    concurrency_id="workspace-mutations", concurrency_limit=1, api_name=None)
         sidebar_toggle.click(
             fn=toggle_sidebar,
             inputs=sidebar_collapsed,
             outputs=[sidebar_collapsed, workspace_sidebar, sidebar_toggle],
             queue=False,
-            api_name=False,
+            api_name=None,
         )
         search.input(fn=search_chats, inputs=[search, workspace], outputs=conversation,
-                     concurrency_id="workspace-mutations", concurrency_limit=1, api_name=False)
+                     concurrency_id="workspace-mutations", concurrency_limit=1, api_name=None)
         demo.load(fn=lambda state: switch_visible(None, state), inputs=workspace, outputs=workspace_outputs,
-                  concurrency_id="workspace-mutations", concurrency_limit=1, api_name=False)
+                  concurrency_id="workspace-mutations", concurrency_limit=1, api_name=None)
         citation_selector.change(fn=inspect_citation, inputs=[citation_selector, last_result_state],
-                                 outputs=citation_detail_panel, api_name=False)
+                                 outputs=citation_detail_panel, api_name=None)
         demo.smartbiz_components = {
             "msg_input": msg_input, "chatbot": chatbot, "send_btn": send_btn,
             "clear_btn": clear_btn, "last_result_state": last_result_state,

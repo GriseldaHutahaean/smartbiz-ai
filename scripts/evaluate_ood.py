@@ -21,9 +21,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from sentence_transformers import SentenceTransformer
+from dotenv import load_dotenv
 
+from domain_policy import policy_accepts
 
 ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(ROOT / ".env")
 DATA_PATH = ROOT / "data" / "ood_advanced_queries.json"
 BASELINE_DATA_PATH = ROOT / "data" / "rag_evaluation_queries.json"
 BASELINE_RESULTS_PATH = ROOT / "results" / "rag_evaluation.json"
@@ -32,7 +35,19 @@ DEFAULT_OUTPUT_DIR = ROOT / "results"
 COLLECTION_NAME = "smartbiz_knowledge_base"
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 TOP_K = 10
-THRESHOLDS = (0.35, 0.40, 0.45, 0.48, 0.50, 0.55, 0.60, 0.65)
+THRESHOLDS = (
+    0.35,
+    0.40,
+    0.45,
+    0.48,
+    0.50,
+    0.55,
+    0.60,
+    0.65,
+    0.70,
+    0.75,
+    0.80,
+)
 POSITIVE_ACTIONS = {"answer", "partial answer"}
 NEGATIVE_CATEGORIES = {
     "completely_unrelated_ood",
@@ -197,10 +212,12 @@ def _retrieve_queries(
                 "id": str(chunk_id),
                 "source_file": str(metadata.get("source_file", "")),
                 "chunk_index": metadata.get("chunk_index"),
+                "text": str(text),
                 "similarity": max(0.0, min(1.0, 1.0 - float(distance))),
             }
-            for chunk_id, metadata, distance in zip(
-                result["ids"][0], result["metadatas"][0], result["distances"][0]
+            for chunk_id, text, metadata, distance in zip(
+                result["ids"][0], result["documents"][0],
+                result["metadatas"][0], result["distances"][0]
             )
         ]
         results.append(
@@ -214,16 +231,49 @@ def _retrieve_queries(
                 "embedding_latency_ms": round(embedding_ms, 3),
                 "vector_search_latency_ms": round(vector_ms, 3),
                 "retrieval_latency_ms": round(embedding_ms + vector_ms, 3),
+                "policy": policy_accepts(item["query"], hits, 0.50),
             }
         )
     return results
+
+
+def _policy_metrics(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    evaluable = [row for row in rows if row["binary_label"] != "excluded"]
+    positives = [row for row in rows if row["binary_label"] == "positive"]
+    negatives = [row for row in rows if row["binary_label"] == "negative"]
+    accepted = lambda row: bool(row.get("policy", {}).get("accepted"))
+    tp = sum(accepted(row) for row in positives)
+    fp = sum(accepted(row) for row in negatives)
+    tn = len(negatives) - fp
+    fn = len(positives) - tp
+    controls = [row for row in positives if row["category"] == "in_domain_control"]
+    return {
+        "threshold_gate": 0.50,
+        "ood_rejection_rate": _safe_ratio(tn, len(negatives)),
+        "false_acceptance_rate": _safe_ratio(fp, len(negatives)),
+        "in_domain_acceptance_rate": _safe_ratio(tp, len(positives)),
+        "false_rejection_rate": _safe_ratio(fn, len(positives)),
+        "in_domain_control_false_rejection_rate": _safe_ratio(
+            sum(not accepted(row) for row in controls), len(controls)
+        ),
+        "counts": {
+            "evaluable": len(evaluable),
+            "positive": len(positives),
+            "negative": len(negatives),
+            "true_positive": tp,
+            "false_positive": fp,
+            "true_negative": tn,
+            "false_negative": fn,
+        },
+    }
 
 
 def _evaluate_retrieval_sets(
     db_path: Path,
     advanced_queries: list[dict[str, Any]],
     baseline_queries: list[dict[str, Any]],
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    holdout_queries: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     if not db_path.is_dir():
         raise FileNotFoundError(f"ChromaDB tidak ditemukan: {db_path}")
     with tempfile.TemporaryDirectory(prefix="smartbiz-ood-chroma-") as directory:
@@ -235,9 +285,10 @@ def _evaluate_retrieval_sets(
             model = SentenceTransformer(MODEL_NAME)
             advanced_rows = _retrieve_queries(advanced_queries, collection, model)
             baseline_rows = _retrieve_queries(baseline_queries, collection, model)
+            holdout_rows = _retrieve_queries(holdout_queries, collection, model)
         finally:
             client.close()
-    return advanced_rows, baseline_rows
+    return advanced_rows, baseline_rows, holdout_rows
 
 
 async def _run_gemini_e2e(
@@ -251,7 +302,7 @@ async def _run_gemini_e2e(
         }
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from agent_core import AgentCore, MCPConnection
+    from agent_core import AgentCore, GeminiModel, MCPConnection, MODEL_NAME
     from rag_pipeline import RAGPipeline
 
     pure_ood = [row for row in query_rows if row["binary_label"] == "negative"]
@@ -266,8 +317,6 @@ async def _run_gemini_e2e(
         category_rows = [row for row in query_rows if row["category"] == category]
         for row in category_rows[:limit]:
             selected[row["id"]] = row
-
-    from agent_core import GeminiModel
 
     model = GeminiModel()
     rag = RAGPipeline()
@@ -335,7 +384,7 @@ async def _run_gemini_e2e(
     }
     return {
         "status": "completed",
-        "model": "gemini-2.5-flash",
+        "model": MODEL_NAME,
         "sample_method": (
             "One query per pure-OOD category, three highest-similarity pure-OOD queries, "
             "up to three in-domain controls, two mixed queries, and two ambiguous queries; "
@@ -439,6 +488,21 @@ def evaluate(
     dataset = json.loads(DATA_PATH.read_text(encoding="utf-8"))
     queries = _validate_dataset(dataset)
     baseline_dataset = json.loads(BASELINE_DATA_PATH.read_text(encoding="utf-8"))
+    holdout_dataset = json.loads(
+        (ROOT / "data" / "ood_policy_holdout.json").read_text(encoding="utf-8")
+    )
+    holdout_queries = [
+        {
+            **item,
+            "category": (
+                "in_domain_control"
+                if item["binary_label"] == "positive"
+                else "holdout_ood"
+            ),
+            "ground_truth_sources": [],
+        }
+        for item in holdout_dataset["queries"]
+    ]
     baseline_rows = [
         {
             **item,
@@ -452,8 +516,8 @@ def evaluate(
         }
         for item in baseline_dataset["queries"]
     ]
-    rows, baseline_query_rows = _evaluate_retrieval_sets(
-        db_path, queries, baseline_rows
+    rows, baseline_query_rows, holdout_rows = _evaluate_retrieval_sets(
+        db_path, queries, baseline_rows, holdout_queries
     )
 
     summaries = [_classification_metrics(rows, threshold) for threshold in THRESHOLDS]
@@ -536,6 +600,23 @@ def evaluate(
             },
             "baseline_queries_rerun_this_session_at_threshold_0_50": same_run_baseline,
             "advanced_queries_at_threshold_0_50": summary_at_default,
+            "advanced_queries_with_domain_evidence_policy": _policy_metrics(rows),
+        },
+        "holdout_dataset": {
+            "file": "data/ood_policy_holdout.json",
+            "query_count": len(holdout_rows),
+            "metrics": _policy_metrics(holdout_rows),
+            "cases": [
+                {
+                    "id": row["id"],
+                    "expected_action": row["expected_action"],
+                    "query": row["query"],
+                    "policy": row["policy"],
+                    "retrieved_sources": row["retrieved_sources"],
+                    "top_similarity": row["top_similarity"],
+                }
+                for row in holdout_rows
+            ],
         },
         "threshold_sensitivity": summaries,
         "failure_cases_by_threshold": failure_rows,
@@ -576,12 +657,17 @@ def main() -> int:
     summary = next(
         item for item in payload["threshold_sensitivity"] if item["threshold"] == 0.50
     )
+    gemini = payload["gemini_end_to_end"]
     print(
         json.dumps(
             {
                 "query_count": payload["dataset_query_count"],
                 "default_threshold_metrics": summary,
-                "gemini_end_to_end": payload["gemini_end_to_end"]["metrics"],
+                "gemini_end_to_end": {
+                    "status": gemini["status"],
+                    "metrics": gemini.get("metrics"),
+                    "reason": gemini.get("reason"),
+                },
                 "output_dir": str(args.output_dir),
             },
             ensure_ascii=False,

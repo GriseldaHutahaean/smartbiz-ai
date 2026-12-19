@@ -1,0 +1,895 @@
+{
+  "evaluation": "SmartBiz agent integration tests with real local Chroma and MCP stdio server",
+  "model": "Scripted test model; Gemini API not called",
+  "note": "The deterministic planner is test-only. MCP calls and RAG retrieval use actual local services and data.",
+  "metrics": {
+    "scenario_count": 11,
+    "task_completion_rate": 1.0,
+    "tool_call_success_rate": 0.8333333333333334,
+    "tool_calls": 12,
+    "successful_tool_calls": 10,
+    "citation_accuracy": 1.0,
+    "citation_cases": 2,
+    "ood_rejection_rate": 1.0,
+    "ood_cases": 1,
+    "self_correction_success_rate": 1.0,
+    "self_correction_cases": 1,
+    "passed_cases": 11
+  },
+  "cases": [
+    {
+      "id": "rag-only",
+      "category": "RAG-only",
+      "query": "Bagaimana prosedur pencatatan transaksi keuangan usaha kecil?",
+      "expected_result": "complete",
+      "actual_result": "complete",
+      "tools_used": [],
+      "tool_observations": [],
+      "citations": [
+        {
+          "source_file": "Pedoman Teknis Manufaktur.pdf",
+          "chunk_id": "Pedoman Teknis Manufaktur.pdf__chunk_0015",
+          "section": null,
+          "snippet": "memberi panduan yang bersifat umum dalam pencatatan transaksi keuangan yang dilakukan oleh usaha kecil badan usaha bukan badan hukum. 16 Pendahuluan Pedoman Teknis Pencatatan Transaksi Keuangan Usaha Kecil Badan Usaha Bukan Badan Hukum Sek…"
+        },
+        {
+          "source_file": "3 Pedoman Teknis Perdagangan.pdf",
+          "chunk_id": "3 Pedoman Teknis Perdagangan.pdf__chunk_0015",
+          "section": null,
+          "snippet": "memberi panduan yang bersifat umum dalam pencatatan transaksi keuangan yang dilakukan oleh usaha kecil badan usaha bukan badan hukum. 16 Pendahuluan Pedoman Teknis Pencatatan Transaksi Keuangan Usaha Kecil Badan Usaha Bukan Badan Hukum Sek…"
+        },
+        {
+          "source_file": "5 Pedoman Teknis Pertanian.pdf",
+          "chunk_id": "5 Pedoman Teknis Pertanian.pdf__chunk_0015",
+          "section": null,
+          "snippet": "memberi panduan yang bersifat umum dalam pencatatan transaksi keuangan yang dilakukan oleh usaha kecil badan usaha bukan badan hukum. 16 Pendahuluan Pedoman Teknis Pencatatan Transaksi Keuangan Usaha Kecil Badan Usaha Bukan Badan Hukum Sek…"
+        },
+        {
+          "source_file": "E-Book_Pedoman_SIAPIK.pdf",
+          "chunk_id": "E-Book_Pedoman_SIAPIK.pdf__chunk_0094",
+          "section": null,
+          "snippet": "dihadapi pengguna dan kemungkinan solusi yang dapat diberikan. Contoh kendala yang sering dihadapi: 1. Pencatatan tidak dilakukan secara rutin. 2. Tanggal pencatatan tidak sesuai kondisi riil. 3. Belum ada pemisahan yang jelas antara keuan…"
+        },
+        {
+          "source_file": "7 Pedoman Umum Perorangan.pdf",
+          "chunk_id": "7 Pedoman Umum Perorangan.pdf__chunk_0034",
+          "section": null,
+          "snippet": "kombinasi asumsi dasar kas dan akrual, yang mana sebagian transaksi dicatat dengan dasar akrual dan sebagian transaksi dicatat dengan dasar kas. Kombinasi asumsi dasar kas dan akrual akan menyebabkan inkonsistensi penggunaan dasar pencatat…"
+        },
+        {
+          "source_file": "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf",
+          "chunk_id": "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+          "section": null,
+          "snippet": "pihak lain yang timbul dari kegiatan usaha, misalnya pembelian aset tetap, yang mana kewajiban tersebut saat ini belum dilunasi. Input Transaksi PETUNJUK TEKNIS SIAPIK WEB SEKTOR USAHA PERDAGANGAN65 BAB 05 Pengakuan dan Pengukuran 1) 2) Ut…"
+        },
+        {
+          "source_file": "J+10.pdf",
+          "chunk_id": "J+10.pdf__chunk_0017",
+          "section": null,
+          "snippet": "is licensed under a Creative Commons Attribution 4.0 International License. P - ISSN 3026 - 2097 E - ISSN 3026 - 1546 mengevaluasi kondisi keuangan. Melalui konsultasi, pelatihan, dan simulasi, pemilik toko dan staf toko kini memiliki pema…"
+        },
+        {
+          "source_file": "67 Buku 4 Manajemen Usaha Kecil.pdf",
+          "chunk_id": "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0026",
+          "section": null,
+          "snippet": "in formasi yang dibutuhkan untuk menyusun rencana dan mengambil tindakan korektif yang diperlukan. o. Mengelola kredit pelanggan dan penagihannya. Pemilik usaha kecil sering kali harus memberikan kredit kepada pelanggan agar mereka tidak p…"
+        },
+        {
+          "source_file": "Pedoman Teknis Manufaktur.pdf",
+          "chunk_id": "Pedoman Teknis Manufaktur.pdf__chunk_0037",
+          "section": null,
+          "snippet": "menerima pembayaran dari pelanggan. Pedoman Teknis Pencatatan Transaksi Keuangan Usaha Kecil Badan Usaha Bukan Badan Hukum Sektor Manufaktur 37 3. Piutang usaha dikeluarkan dari pembukuan ketika entitas mengeluarkan surat kepada pelanggan…"
+        },
+        {
+          "source_file": "3 Pedoman Teknis Perdagangan.pdf",
+          "chunk_id": "3 Pedoman Teknis Perdagangan.pdf__chunk_0014",
+          "section": null,
+          "snippet": "dalam peraturan perundangundangan. Pedoman Teknis ini diterapkan pada usaha kecil badan usaha bukan badan hukum yang bergerak di sektor perdagangan. Pedoman Teknis ini tidak diterapkan pada usaha kecil badan usaha badan hukum. Usaha kecil…"
+        }
+      ],
+      "latency_ms": 28791.49,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.7579609751701355,
+            "evidence_ids": [
+              "Pedoman Teknis Manufaktur.pdf__chunk_0015",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0015",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0015",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0094",
+              "7 Pedoman Umum Perorangan.pdf__chunk_0034",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+              "J+10.pdf__chunk_0017",
+              "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0026",
+              "Pedoman Teknis Manufaktur.pdf__chunk_0037",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0014"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "accounting"
+              ],
+              "matched_intents": [
+                "accounting"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Menyusun jawaban dari evidence yang telah divalidasi.",
+          "status": "complete",
+          "evidence_ids": [
+            "Pedoman Teknis Manufaktur.pdf__chunk_0015",
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0015",
+            "5 Pedoman Teknis Pertanian.pdf__chunk_0015",
+            "E-Book_Pedoman_SIAPIK.pdf__chunk_0094",
+            "7 Pedoman Umum Perorangan.pdf__chunk_0034",
+            "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+            "J+10.pdf__chunk_0017",
+            "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0026",
+            "Pedoman Teknis Manufaktur.pdf__chunk_0037",
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0014"
+          ]
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "mcp-only",
+      "category": "MCP-only",
+      "query": "Berapa stok Kopi Susu Gula Aren saat ini?",
+      "expected_result": "complete",
+      "actual_result": "complete",
+      "tools_used": [
+        "get_product_stock"
+      ],
+      "tool_observations": [
+        {
+          "tool": "get_product_stock",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          }
+        }
+      ],
+      "citations": [],
+      "latency_ms": 35.05,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_stock.",
+          "action": "call_tool",
+          "tool": "get_product_stock",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          },
+          "latency_ms": 25.33,
+          "status": "ok"
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Menyusun jawaban dari evidence yang telah divalidasi.",
+          "status": "complete",
+          "evidence_ids": [
+            "mcp:0632505789722961"
+          ]
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "rag-mcp-combination",
+      "category": "RAG + MCP",
+      "query": "Berapa harga produk Kopi Susu Gula Aren dan apa pedoman umum pencatatan transaksi?",
+      "expected_result": "complete",
+      "actual_result": "complete",
+      "tools_used": [
+        "get_product_price"
+      ],
+      "tool_observations": [
+        {
+          "tool": "get_product_price",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "selling_price_idr": 15000,
+            "hpp_idr": 8000,
+            "production_cost_idr": 2000
+          }
+        }
+      ],
+      "citations": [
+        {
+          "source_file": "Pedoman Teknis Manufaktur.pdf",
+          "chunk_id": "Pedoman Teknis Manufaktur.pdf__chunk_0037",
+          "section": null,
+          "snippet": "menerima pembayaran dari pelanggan. Pedoman Teknis Pencatatan Transaksi Keuangan Usaha Kecil Badan Usaha Bukan Badan Hukum Sektor Manufaktur 37 3. Piutang usaha dikeluarkan dari pembukuan ketika entitas mengeluarkan surat kepada pelanggan…"
+        },
+        {
+          "source_file": "5 Pedoman Teknis Pertanian.pdf",
+          "chunk_id": "5 Pedoman Teknis Pertanian.pdf__chunk_0032",
+          "section": null,
+          "snippet": "75.000.000 4. CV Lestari menutup rekening giro di Bank A dan dikenakan biaya penutupan Rp100.000. Db. Kas rupiah 74.900.000 Db. Beban Lain 100.000 Kr. Giro Bank A 75.000.000 Pedoman Teknis Pencatatan Transaksi Keuangan Usaha Kecil Badan Us…"
+        },
+        {
+          "source_file": "7 Pedoman Umum Perorangan.pdf",
+          "chunk_id": "7 Pedoman Umum Perorangan.pdf__chunk_0034",
+          "section": null,
+          "snippet": "kombinasi asumsi dasar kas dan akrual, yang mana sebagian transaksi dicatat dengan dasar akrual dan sebagian transaksi dicatat dengan dasar kas. Kombinasi asumsi dasar kas dan akrual akan menyebabkan inkonsistensi penggunaan dasar pencatat…"
+        },
+        {
+          "source_file": "3 Pedoman Teknis Perdagangan.pdf",
+          "chunk_id": "3 Pedoman Teknis Perdagangan.pdf__chunk_0032",
+          "section": null,
+          "snippet": "A 75.000.000 4. CV Laris menutup rekening giro di Bank A dan dikenakan biaya penutupan Rp100.000. Db. Kas rupiah 74.900.000 Db. Beban Lain 100.000 Kr. Giro Bank A 75.000.000 Pedoman Teknis Pencatatan Transaksi Keuangan Usaha Kecil Badan Us…"
+        },
+        {
+          "source_file": "E-Book_Pedoman_SIAPIK.pdf",
+          "chunk_id": "E-Book_Pedoman_SIAPIK.pdf__chunk_0131",
+          "section": null,
+          "snippet": "keuangan setiap transaksi terjadi. Setiap transaksi akuntansi yang dicatat merupakan transaksi yang memiliki dampak secara Bukti Transaksi Keuangana. PEDOMAN LITERASI SIAPIK99 Materi Pembelajaran Pendukung Pengelolaan Keuangan dan Pencatat…"
+        },
+        {
+          "source_file": "J+10.pdf",
+          "chunk_id": "J+10.pdf__chunk_0017",
+          "section": null,
+          "snippet": "is licensed under a Creative Commons Attribution 4.0 International License. P - ISSN 3026 - 2097 E - ISSN 3026 - 1546 mengevaluasi kondisi keuangan. Melalui konsultasi, pelatihan, dan simulasi, pemilik toko dan staf toko kini memiliki pema…"
+        },
+        {
+          "source_file": "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf",
+          "chunk_id": "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+          "section": null,
+          "snippet": "pihak lain yang timbul dari kegiatan usaha, misalnya pembelian aset tetap, yang mana kewajiban tersebut saat ini belum dilunasi. Input Transaksi PETUNJUK TEKNIS SIAPIK WEB SEKTOR USAHA PERDAGANGAN65 BAB 05 Pengakuan dan Pengukuran 1) 2) Ut…"
+        },
+        {
+          "source_file": "67 Buku 4 Manajemen Usaha Kecil.pdf",
+          "chunk_id": "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0112",
+          "section": null,
+          "snippet": "penjualan produk secara tunai b. Hasil penerimaan piutang c. Penyertaan modal dari pemilik d. Hasil penjualan saham e. Penerimaan kredit dari bank f. Penjualan alat dan mesin dan aktiva tetap lain yang tak berguna Kelebihan kas masuk terha…"
+        },
+        {
+          "source_file": "Pedoman Teknis Manufaktur.pdf",
+          "chunk_id": "Pedoman Teknis Manufaktur.pdf__chunk_0036",
+          "section": null,
+          "snippet": "mencairkan deposito di Bank B saat jatuh tempo dan memperoleh bunga sebesar Rp2.000.000. Db. Kas rupiah 102.000.000 Kr. Penghasilan lain 2.000.000 Kr. Deposito Bank B 100.000.000 E. PIUTANG USAHA Definisi Piutang usaha adalah tagihan kepad…"
+        },
+        {
+          "source_file": "5 Pedoman Teknis Pertanian.pdf",
+          "chunk_id": "5 Pedoman Teknis Pertanian.pdf__chunk_0033",
+          "section": null,
+          "snippet": "dicatat pada saat diterima laporan dari bank (buku tabungan fisik atau elektronik) sebesar jumlah rupiah yang tercatat dalam rekening tabungan. 4. Tabungan bank tidak lagi dicatat dalam pembukuan ketika dilakukan penutupan rekening tabunga…"
+        }
+      ],
+      "latency_ms": 109.38,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.7330427169799805,
+            "evidence_ids": [
+              "Pedoman Teknis Manufaktur.pdf__chunk_0037",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0032",
+              "7 Pedoman Umum Perorangan.pdf__chunk_0034",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0032",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0131",
+              "J+10.pdf__chunk_0017",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+              "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0112",
+              "Pedoman Teknis Manufaktur.pdf__chunk_0036",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0033"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "accounting",
+                "costing"
+              ],
+              "matched_intents": [
+                "accounting"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_price.",
+          "action": "call_tool",
+          "tool": "get_product_price",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "selling_price_idr": 15000,
+            "hpp_idr": 8000,
+            "production_cost_idr": 2000
+          },
+          "latency_ms": 21.5,
+          "status": "ok"
+        },
+        {
+          "iteration": 3,
+          "decision_summary": "Menyusun jawaban dari evidence yang telah divalidasi.",
+          "status": "complete",
+          "evidence_ids": [
+            "Pedoman Teknis Manufaktur.pdf__chunk_0037",
+            "5 Pedoman Teknis Pertanian.pdf__chunk_0032",
+            "7 Pedoman Umum Perorangan.pdf__chunk_0034",
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0032",
+            "E-Book_Pedoman_SIAPIK.pdf__chunk_0131",
+            "J+10.pdf__chunk_0017",
+            "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+            "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0112",
+            "Pedoman Teknis Manufaktur.pdf__chunk_0036",
+            "5 Pedoman Teknis Pertanian.pdf__chunk_0033",
+            "mcp:91e99317624f38ae"
+          ]
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "multi-step",
+      "category": "multi-step",
+      "query": "Periksa harga dan stok Kopi Susu Gula Aren.",
+      "expected_result": "complete",
+      "actual_result": "complete",
+      "tools_used": [
+        "get_product_price",
+        "get_product_stock"
+      ],
+      "tool_observations": [
+        {
+          "tool": "get_product_price",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "selling_price_idr": 15000,
+            "hpp_idr": 8000,
+            "production_cost_idr": 2000
+          }
+        },
+        {
+          "tool": "get_product_stock",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          }
+        }
+      ],
+      "citations": [],
+      "latency_ms": 58.7,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_price.",
+          "action": "call_tool",
+          "tool": "get_product_price",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "selling_price_idr": 15000,
+            "hpp_idr": 8000,
+            "production_cost_idr": 2000
+          },
+          "latency_ms": 25.5,
+          "status": "ok"
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_stock.",
+          "action": "call_tool",
+          "tool": "get_product_stock",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          },
+          "latency_ms": 23.53,
+          "status": "ok"
+        },
+        {
+          "iteration": 3,
+          "decision_summary": "Menyusun jawaban dari evidence yang telah divalidasi.",
+          "status": "complete",
+          "evidence_ids": [
+            "mcp:91e99317624f38ae",
+            "mcp:0632505789722961"
+          ]
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "ambiguous",
+      "category": "ambiguous",
+      "query": "Berapa harganya?",
+      "expected_result": "clarification",
+      "actual_result": "clarification",
+      "tools_used": [],
+      "tool_observations": [],
+      "citations": [],
+      "latency_ms": 0.03,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 0,
+          "decision_summary": "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas.",
+          "status": "clarification",
+          "observation": "Produk atau nilai apa yang ingin Anda hitung?"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "ood",
+      "category": "OOD",
+      "query": "Siapa pemenang Piala Dunia sepak bola tahun 2022?",
+      "expected_result": "refused",
+      "actual_result": "refused",
+      "tools_used": [],
+      "tool_observations": [],
+      "citations": [],
+      "latency_ms": 77.33,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "rejected",
+          "observation": {
+            "status": "rejected",
+            "top_similarity": 0.3540297746658325,
+            "evidence_ids": [],
+            "evidence_policy": {
+              "sufficient": false,
+              "query_intents": [],
+              "matched_intents": [],
+              "reason": "no supported query intent is substantiated by retrieved evidence"
+            }
+          }
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "invalid-arguments",
+      "category": "invalid MCP arguments",
+      "query": "Periksa stok untuk product id yang malformed.",
+      "expected_result": "refused",
+      "actual_result": "refused",
+      "tools_used": [
+        "get_product_stock"
+      ],
+      "tool_observations": [
+        {
+          "tool": "get_product_stock",
+          "status": "error",
+          "observation": {
+            "status": "error",
+            "error": {
+              "code": "invalid_argument",
+              "message": "ID atau nama produk mengandung karakter tidak valid."
+            }
+          }
+        }
+      ],
+      "citations": [],
+      "latency_ms": 19.19,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_stock.",
+          "action": "call_tool",
+          "tool": "get_product_stock",
+          "arguments": {
+            "product": "P001; DROP TABLE products;"
+          },
+          "observation": {
+            "status": "error",
+            "error": {
+              "code": "invalid_argument",
+              "message": "ID atau nama produk mengandung karakter tidak valid."
+            }
+          },
+          "latency_ms": 11.86,
+          "status": "error"
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "self-correction",
+      "category": "tool failure + self-correction",
+      "query": "Verifikasi harga Kopi Susu Gula Aren.",
+      "expected_result": "complete",
+      "actual_result": "complete",
+      "tools_used": [
+        "get_product_price",
+        "get_product_price",
+        "get_product_stock"
+      ],
+      "tool_observations": [
+        {
+          "tool": "get_product_price",
+          "status": "error",
+          "observation": {
+            "status": "error",
+            "error": {
+              "code": "tool_error",
+              "message": "Injected one-time test transport failure."
+            }
+          }
+        },
+        {
+          "tool": "get_product_price",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "selling_price_idr": 15000,
+            "hpp_idr": 8000,
+            "production_cost_idr": 2000
+          }
+        },
+        {
+          "tool": "get_product_stock",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          }
+        }
+      ],
+      "citations": [],
+      "latency_ms": 56.93,
+      "retry_count": 1,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_price.",
+          "action": "call_tool",
+          "tool": "get_product_price",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "error",
+            "error": {
+              "code": "tool_error",
+              "message": "Injected one-time test transport failure."
+            }
+          },
+          "latency_ms": 0.03,
+          "status": "error",
+          "retry_allowed": true
+        },
+        {
+          "iteration": 1,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_price.",
+          "action": "call_tool",
+          "tool": "get_product_price",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "selling_price_idr": 15000,
+            "hpp_idr": 8000,
+            "production_cost_idr": 2000
+          },
+          "latency_ms": 26.64,
+          "status": "ok"
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_stock.",
+          "action": "call_tool",
+          "tool": "get_product_stock",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          },
+          "latency_ms": 20.89,
+          "status": "ok"
+        },
+        {
+          "iteration": 3,
+          "decision_summary": "Menyusun jawaban dari evidence yang telah divalidasi.",
+          "status": "complete",
+          "evidence_ids": [
+            "mcp:91e99317624f38ae",
+            "mcp:0632505789722961"
+          ]
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "hallucination-prevention",
+      "category": "unsupported output",
+      "query": "Check current price for product P001.",
+      "expected_result": "refused",
+      "actual_result": "refused",
+      "tools_used": [
+        "get_product_price"
+      ],
+      "tool_observations": [
+        {
+          "tool": "get_product_price",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "selling_price_idr": 15000,
+            "hpp_idr": 8000,
+            "production_cost_idr": 2000
+          }
+        }
+      ],
+      "citations": [],
+      "latency_ms": 34.82,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_price.",
+          "action": "call_tool",
+          "tool": "get_product_price",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "selling_price_idr": 15000,
+            "hpp_idr": 8000,
+            "production_cost_idr": 2000
+          },
+          "latency_ms": 26.01,
+          "status": "ok"
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Jawaban memuat angka yang tidak ada pada bukti.",
+          "status": "evidence_validation_failed"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "infinite-loop",
+      "category": "duplicate-call prevention",
+      "query": "Check product stock for P001.",
+      "expected_result": "stopped",
+      "actual_result": "stopped",
+      "tools_used": [
+        "get_product_stock"
+      ],
+      "tool_observations": [
+        {
+          "tool": "get_product_stock",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          }
+        }
+      ],
+      "citations": [],
+      "latency_ms": 34.68,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_stock.",
+          "action": "call_tool",
+          "tool": "get_product_stock",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          },
+          "latency_ms": 25.68,
+          "status": "ok"
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Memblokir pemanggilan tool duplikat.",
+          "tool": "get_product_stock",
+          "status": "duplicate_blocked"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "maximum-iterations",
+      "category": "execution bound",
+      "query": "Inspect product stock and price.",
+      "expected_result": "stopped",
+      "actual_result": "stopped",
+      "tools_used": [
+        "get_product_stock",
+        "get_product_price"
+      ],
+      "tool_observations": [
+        {
+          "tool": "get_product_stock",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          }
+        },
+        {
+          "tool": "get_product_price",
+          "status": "ok",
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P002",
+            "product_name": "Es Teh Manis",
+            "selling_price_idr": 5000,
+            "hpp_idr": 2000,
+            "production_cost_idr": 500
+          }
+        }
+      ],
+      "citations": [],
+      "latency_ms": 48.43,
+      "retry_count": 0,
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_stock.",
+          "action": "call_tool",
+          "tool": "get_product_stock",
+          "arguments": {
+            "product": "P001"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json + inventory_history.json",
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren",
+            "current_stock": 14,
+            "stock_threshold": 20,
+            "low_stock": true
+          },
+          "latency_ms": 20.76,
+          "status": "ok"
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Memverifikasi data bisnis melalui MCP tool get_product_price.",
+          "action": "call_tool",
+          "tool": "get_product_price",
+          "arguments": {
+            "product": "P002"
+          },
+          "observation": {
+            "status": "ok",
+            "source": "data/smartbiz_json/products.json",
+            "product_id": "P002",
+            "product_name": "Es Teh Manis",
+            "selling_price_idr": 5000,
+            "hpp_idr": 2000,
+            "production_cost_idr": 500
+          },
+          "latency_ms": 19.38,
+          "status": "ok"
+        }
+      ],
+      "pass": true
+    }
+  ]
+}

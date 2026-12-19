@@ -1,0 +1,1649 @@
+{
+  "generated_at": "2026-12-18T07:31:42.125432+00:00",
+  "transport": "MCP stdio ClientSession",
+  "dataset": "data/smartbiz_json/*.json (read-only)",
+  "summary": {
+    "total": 45,
+    "passed": 45,
+    "failed": 0
+  },
+  "cases": [
+    {
+      "id": "mcp-tool-list-and-strict-schemas",
+      "tool": "tools/list",
+      "arguments": {},
+      "input": {},
+      "purpose": "Verify all six MCP tools and strict JSON input schemas.",
+      "expected": {
+        "tool_names": [
+          "calculate_product_discount",
+          "get_product_price",
+          "get_product_stock",
+          "get_sale_transaction",
+          "list_products",
+          "summarize_sales"
+        ],
+        "all_additional_properties_false": true,
+        "required_fields": {
+          "get_product_stock": [
+            "product"
+          ],
+          "get_product_price": [
+            "product"
+          ],
+          "calculate_product_discount": [
+            "discount_percent",
+            "product"
+          ],
+          "summarize_sales": [],
+          "list_products": [],
+          "get_sale_transaction": [
+            "sale_id"
+          ]
+        },
+        "input_types": {
+          "get_product_stock": {
+            "product": "string"
+          },
+          "get_product_price": {
+            "product": "string"
+          },
+          "calculate_product_discount": {
+            "discount_percent": "number",
+            "product": "string"
+          },
+          "summarize_sales": {
+            "from_date": [
+              "null",
+              "string"
+            ],
+            "to_date": [
+              "null",
+              "string"
+            ]
+          },
+          "list_products": {},
+          "get_sale_transaction": {
+            "sale_id": "integer"
+          }
+        }
+      },
+      "actual": {
+        "tool_names": [
+          "calculate_product_discount",
+          "get_product_price",
+          "get_product_stock",
+          "get_sale_transaction",
+          "list_products",
+          "summarize_sales"
+        ],
+        "all_additional_properties_false": true,
+        "required_fields": {
+          "get_product_stock": [
+            "product"
+          ],
+          "get_product_price": [
+            "product"
+          ],
+          "calculate_product_discount": [
+            "discount_percent",
+            "product"
+          ],
+          "summarize_sales": [],
+          "list_products": [],
+          "get_sale_transaction": [
+            "sale_id"
+          ]
+        },
+        "input_types": {
+          "get_product_stock": {
+            "product": "string"
+          },
+          "get_product_price": {
+            "product": "string"
+          },
+          "calculate_product_discount": {
+            "product": "string",
+            "discount_percent": "number"
+          },
+          "summarize_sales": {
+            "from_date": [
+              "null",
+              "string"
+            ],
+            "to_date": [
+              "null",
+              "string"
+            ]
+          },
+          "list_products": {},
+          "get_sale_transaction": {
+            "sale_id": "integer"
+          }
+        }
+      },
+      "latency_ms": 0.07,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-valid-id",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": "P001"
+      },
+      "input": {
+        "product": "P001"
+      },
+      "purpose": "stock valid id",
+      "expected": {
+        "status": "ok",
+        "product_id": "P001",
+        "current_stock": 14,
+        "stock_threshold": 20,
+        "low_stock": true
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json + inventory_history.json",
+        "product_id": "P001",
+        "product_name": "Kopi Susu Gula Aren",
+        "current_stock": 14,
+        "stock_threshold": 20,
+        "low_stock": true
+      },
+      "latency_ms": 24.82,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-valid-name",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": "Kopi Susu Gula Aren"
+      },
+      "input": {
+        "product": "Kopi Susu Gula Aren"
+      },
+      "purpose": "stock valid name",
+      "expected": {
+        "status": "ok",
+        "product_id": "P001",
+        "current_stock": 14
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json + inventory_history.json",
+        "product_id": "P001",
+        "product_name": "Kopi Susu Gula Aren",
+        "current_stock": 14,
+        "stock_threshold": 20,
+        "low_stock": true
+      },
+      "latency_ms": 24.33,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-invalid-json-type",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": true
+      },
+      "input": {
+        "product": true
+      },
+      "purpose": "stock invalid json type",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "product harus berupa string."
+        }
+      },
+      "latency_ms": 12.81,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-sql-injection-character",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": "P001; DROP TABLE products;"
+      },
+      "input": {
+        "product": "P001; DROP TABLE products;"
+      },
+      "purpose": "stock sql injection character",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "ID atau nama produk mengandung karakter tidak valid."
+        }
+      },
+      "latency_ms": 8.97,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-empty-product",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": ""
+      },
+      "input": {
+        "product": ""
+      },
+      "purpose": "stock empty product",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Masukkan ID atau nama produk (1-100 karakter)."
+        }
+      },
+      "latency_ms": 9.01,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-product-length-100-boundary",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "input": {
+        "product": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "purpose": "stock product length 100 boundary",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "not_found",
+          "message": "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products untuk melihat ID dan nama produk yang valid."
+        }
+      },
+      "latency_ms": 12.45,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-product-length-101-invalid",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "input": {
+        "product": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "purpose": "stock product length 101 invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Masukkan ID atau nama produk (1-100 karakter)."
+        }
+      },
+      "latency_ms": 11.83,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-product-not-found",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": "NOT-A-PRODUCT"
+      },
+      "input": {
+        "product": "NOT-A-PRODUCT"
+      },
+      "purpose": "stock product not found",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "not_found",
+          "message": "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products untuk melihat ID dan nama produk yang valid."
+        }
+      },
+      "latency_ms": 9.25,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-required-field",
+      "tool": "get_product_stock",
+      "arguments": {},
+      "input": {},
+      "purpose": "stock required field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen wajib tidak lengkap."
+        }
+      },
+      "latency_ms": 9.95,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "stock-extra-field",
+      "tool": "get_product_stock",
+      "arguments": {
+        "product": "P001",
+        "unexpected": "value"
+      },
+      "input": {
+        "product": "P001",
+        "unexpected": "value"
+      },
+      "purpose": "stock extra field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen berisi field yang tidak diizinkan."
+        }
+      },
+      "latency_ms": 10.23,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "price-valid-product",
+      "tool": "get_product_price",
+      "arguments": {
+        "product": "P001"
+      },
+      "input": {
+        "product": "P001"
+      },
+      "purpose": "price valid product",
+      "expected": {
+        "status": "ok",
+        "product_id": "P001",
+        "selling_price_idr": 15000,
+        "hpp_idr": 8000,
+        "production_cost_idr": 2000
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json",
+        "product_id": "P001",
+        "product_name": "Kopi Susu Gula Aren",
+        "selling_price_idr": 15000,
+        "hpp_idr": 8000,
+        "production_cost_idr": 2000
+      },
+      "latency_ms": 24.54,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "price-invalid-argument-type",
+      "tool": "get_product_price",
+      "arguments": {
+        "product": 1
+      },
+      "input": {
+        "product": 1
+      },
+      "purpose": "price invalid argument type",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "product harus berupa string."
+        }
+      },
+      "latency_ms": 10.38,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "price-product-not-found",
+      "tool": "get_product_price",
+      "arguments": {
+        "product": "NOT-A-PRODUCT"
+      },
+      "input": {
+        "product": "NOT-A-PRODUCT"
+      },
+      "purpose": "price product not found",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "not_found",
+          "message": "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products untuk melihat ID dan nama produk yang valid."
+        }
+      },
+      "latency_ms": 10.3,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "price-required-field",
+      "tool": "get_product_price",
+      "arguments": {},
+      "input": {},
+      "purpose": "price required field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen wajib tidak lengkap."
+        }
+      },
+      "latency_ms": 10.5,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "price-extra-field",
+      "tool": "get_product_price",
+      "arguments": {
+        "product": "P001",
+        "unexpected": "value"
+      },
+      "input": {
+        "product": "P001",
+        "unexpected": "value"
+      },
+      "purpose": "price extra field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen berisi field yang tidak diizinkan."
+        }
+      },
+      "latency_ms": 8.28,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-valid-0-percent",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001",
+        "discount_percent": 0
+      },
+      "input": {
+        "product": "P001",
+        "discount_percent": 0
+      },
+      "purpose": "discount valid 0 percent",
+      "expected": {
+        "status": "ok",
+        "original_price_idr": 15000,
+        "discount_percent": 0.0,
+        "discounted_price_idr": 15000
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json",
+        "product_id": "P001",
+        "product_name": "Kopi Susu Gula Aren",
+        "original_price_idr": 15000,
+        "discount_percent": 0.0,
+        "discount_amount_idr": 0,
+        "discounted_price_idr": 15000,
+        "calculation": "15000 × 0.0 / 100 = 0; 15000 - 0 = 15000"
+      },
+      "latency_ms": 15.51,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-valid-10-percent",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001",
+        "discount_percent": 10
+      },
+      "input": {
+        "product": "P001",
+        "discount_percent": 10
+      },
+      "purpose": "discount valid 10 percent",
+      "expected": {
+        "status": "ok",
+        "original_price_idr": 15000,
+        "discount_percent": 10.0,
+        "discounted_price_idr": 13500
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json",
+        "product_id": "P001",
+        "product_name": "Kopi Susu Gula Aren",
+        "original_price_idr": 15000,
+        "discount_percent": 10.0,
+        "discount_amount_idr": 1500,
+        "discounted_price_idr": 13500,
+        "calculation": "15000 × 10.0 / 100 = 1500; 15000 - 1500 = 13500"
+      },
+      "latency_ms": 15.3,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-valid-80-percent",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001",
+        "discount_percent": 80
+      },
+      "input": {
+        "product": "P001",
+        "discount_percent": 80
+      },
+      "purpose": "discount valid 80 percent",
+      "expected": {
+        "status": "ok",
+        "original_price_idr": 15000,
+        "discount_percent": 80.0,
+        "discounted_price_idr": 3000
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json",
+        "product_id": "P001",
+        "product_name": "Kopi Susu Gula Aren",
+        "original_price_idr": 15000,
+        "discount_percent": 80.0,
+        "discount_amount_idr": 12000,
+        "discounted_price_idr": 3000,
+        "calculation": "15000 × 80.0 / 100 = 12000; 15000 - 12000 = 3000"
+      },
+      "latency_ms": 15.12,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-negative-invalid",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001",
+        "discount_percent": -0.01
+      },
+      "input": {
+        "product": "P001",
+        "discount_percent": -0.01
+      },
+      "purpose": "discount negative invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "discount_percent harus berupa angka antara 0 sampai 80."
+        }
+      },
+      "latency_ms": 10.79,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-over-80-invalid",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001",
+        "discount_percent": 80.01
+      },
+      "input": {
+        "product": "P001",
+        "discount_percent": 80.01
+      },
+      "purpose": "discount over 80 invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "discount_percent harus berupa angka antara 0 sampai 80."
+        }
+      },
+      "latency_ms": 7.91,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-boolean-invalid",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001",
+        "discount_percent": true
+      },
+      "input": {
+        "product": "P001",
+        "discount_percent": true
+      },
+      "purpose": "discount boolean invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "discount_percent harus berupa angka antara 0 sampai 80."
+        }
+      },
+      "latency_ms": 8.55,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-string-invalid",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001",
+        "discount_percent": "10"
+      },
+      "input": {
+        "product": "P001",
+        "discount_percent": "10"
+      },
+      "purpose": "discount string invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "discount_percent harus berupa angka antara 0 sampai 80."
+        }
+      },
+      "latency_ms": 7.08,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-required-field",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001"
+      },
+      "input": {
+        "product": "P001"
+      },
+      "purpose": "discount required field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen wajib tidak lengkap."
+        }
+      },
+      "latency_ms": 8.31,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-product-not-found",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "NOT-A-PRODUCT",
+        "discount_percent": 10
+      },
+      "input": {
+        "product": "NOT-A-PRODUCT",
+        "discount_percent": 10
+      },
+      "purpose": "discount product not found",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "not_found",
+          "message": "Produk tidak ditemukan pada katalog SmartBiz. Gunakan tool list_products untuk melihat ID dan nama produk yang valid."
+        }
+      },
+      "latency_ms": 7.4,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "discount-extra-field",
+      "tool": "calculate_product_discount",
+      "arguments": {
+        "product": "P001",
+        "discount_percent": 10,
+        "unexpected": "value"
+      },
+      "input": {
+        "product": "P001",
+        "discount_percent": 10,
+        "unexpected": "value"
+      },
+      "purpose": "discount extra field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen berisi field yang tidak diizinkan."
+        }
+      },
+      "latency_ms": 8.91,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "sales-summary-all-dataset",
+      "tool": "summarize_sales",
+      "arguments": {},
+      "input": {},
+      "purpose": "sales summary all dataset",
+      "expected": {
+        "status": "ok",
+        "from_date": null,
+        "to_date": null,
+        "sale_count": 5310,
+        "units_sold": 61965,
+        "revenue_idr": 815170000
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/sales.json",
+        "from_date": null,
+        "to_date": null,
+        "sale_count": 5310,
+        "units_sold": 61965,
+        "revenue_idr": 815170000,
+        "average_transaction_value_idr": 153516,
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "dataset_period_start": "2026-01-01",
+        "dataset_period_end": "2026-06-30",
+        "period_days": 181,
+        "dataset_period_days": 181,
+        "top_product_by_units": {
+          "product_id": "P018",
+          "product_name": "Nasi Ayam Sambal",
+          "quantity_sold": 4369,
+          "revenue_idr": 109225000,
+          "sale_count": 181
+        },
+        "top_product_by_revenue": {
+          "product_id": "P018",
+          "product_name": "Nasi Ayam Sambal",
+          "quantity_sold": 4369,
+          "revenue_idr": 109225000,
+          "sale_count": 181
+        }
+      },
+      "latency_ms": 29.78,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "sales-date-range-366-day-boundary",
+      "tool": "summarize_sales",
+      "arguments": {
+        "from_date": "2026-01-01",
+        "to_date": "2027-01-02"
+      },
+      "input": {
+        "from_date": "2026-01-01",
+        "to_date": "2027-01-02"
+      },
+      "purpose": "sales date range 366 day boundary",
+      "expected": {
+        "status": "ok",
+        "from_date": "2026-01-01",
+        "to_date": "2027-01-02",
+        "sale_count": 5310,
+        "units_sold": 61965,
+        "revenue_idr": 815170000
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/sales.json",
+        "from_date": "2026-01-01",
+        "to_date": "2027-01-02",
+        "sale_count": 5310,
+        "units_sold": 61965,
+        "revenue_idr": 815170000,
+        "average_transaction_value_idr": 153516,
+        "period_start": "2026-01-01",
+        "period_end": "2026-06-30",
+        "dataset_period_start": "2026-01-01",
+        "dataset_period_end": "2026-06-30",
+        "period_days": 181,
+        "dataset_period_days": 181,
+        "top_product_by_units": {
+          "product_id": "P018",
+          "product_name": "Nasi Ayam Sambal",
+          "quantity_sold": 4369,
+          "revenue_idr": 109225000,
+          "sale_count": 181
+        },
+        "top_product_by_revenue": {
+          "product_id": "P018",
+          "product_name": "Nasi Ayam Sambal",
+          "quantity_sold": 4369,
+          "revenue_idr": 109225000,
+          "sale_count": 181
+        }
+      },
+      "latency_ms": 41.79,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "sales-week-date-format-invalid",
+      "tool": "summarize_sales",
+      "arguments": {
+        "from_date": "2026-W01-1"
+      },
+      "input": {
+        "from_date": "2026-W01-1"
+      },
+      "purpose": "sales week date format invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "from_date harus berformat YYYY-MM-DD."
+        }
+      },
+      "latency_ms": 11.88,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "sales-impossible-calendar-date-invalid",
+      "tool": "summarize_sales",
+      "arguments": {
+        "from_date": "2026-02-30"
+      },
+      "input": {
+        "from_date": "2026-02-30"
+      },
+      "purpose": "sales impossible calendar date invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "from_date harus berformat YYYY-MM-DD."
+        }
+      },
+      "latency_ms": 9.39,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "sales-date-wrong-type",
+      "tool": "summarize_sales",
+      "arguments": {
+        "from_date": true
+      },
+      "input": {
+        "from_date": true
+      },
+      "purpose": "sales date wrong type",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Tanggal harus berupa string ISO atau null."
+        }
+      },
+      "latency_ms": 8.93,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "sales-over-366-day-range-invalid",
+      "tool": "summarize_sales",
+      "arguments": {
+        "from_date": "2026-01-01",
+        "to_date": "2027-01-03"
+      },
+      "input": {
+        "from_date": "2026-01-01",
+        "to_date": "2027-01-03"
+      },
+      "purpose": "sales over 366 day range invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Rentang tanggal tidak valid atau lebih dari 366 hari."
+        }
+      },
+      "latency_ms": 8.73,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "sales-reversed-date-range-invalid",
+      "tool": "summarize_sales",
+      "arguments": {
+        "from_date": "2026-06-30",
+        "to_date": "2026-01-01"
+      },
+      "input": {
+        "from_date": "2026-06-30",
+        "to_date": "2026-01-01"
+      },
+      "purpose": "sales reversed date range invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Rentang tanggal tidak valid atau lebih dari 366 hari."
+        }
+      },
+      "latency_ms": 10.19,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "sales-extra-field-invalid",
+      "tool": "summarize_sales",
+      "arguments": {
+        "unexpected": "value"
+      },
+      "input": {
+        "unexpected": "value"
+      },
+      "purpose": "sales extra field invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen berisi field yang tidak diizinkan."
+        }
+      },
+      "latency_ms": 10.9,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "products-list-all-dataset",
+      "tool": "list_products",
+      "arguments": {},
+      "input": {},
+      "purpose": "products list all dataset",
+      "expected": {
+        "status": "ok",
+        "count": 30,
+        "products": [
+          {
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren"
+          },
+          {
+            "product_id": "P002",
+            "product_name": "Es Teh Manis"
+          },
+          {
+            "product_id": "P003",
+            "product_name": "Matcha Latte"
+          },
+          {
+            "product_id": "P004",
+            "product_name": "Cokelat Latte"
+          },
+          {
+            "product_id": "P005",
+            "product_name": "Lemon Tea"
+          },
+          {
+            "product_id": "P006",
+            "product_name": "Roti Cokelat"
+          },
+          {
+            "product_id": "P007",
+            "product_name": "Roti Keju"
+          },
+          {
+            "product_id": "P008",
+            "product_name": "Donat Gula"
+          },
+          {
+            "product_id": "P009",
+            "product_name": "Donat Cokelat"
+          },
+          {
+            "product_id": "P010",
+            "product_name": "Brownies Slice"
+          },
+          {
+            "product_id": "P011",
+            "product_name": "Cheesecake Slice"
+          },
+          {
+            "product_id": "P012",
+            "product_name": "Pisang Cokelat"
+          },
+          {
+            "product_id": "P013",
+            "product_name": "Cireng Isi"
+          },
+          {
+            "product_id": "P014",
+            "product_name": "Keripik Pisang"
+          },
+          {
+            "product_id": "P015",
+            "product_name": "Keripik Singkong"
+          },
+          {
+            "product_id": "P016",
+            "product_name": "Sambal Matah"
+          },
+          {
+            "product_id": "P017",
+            "product_name": "Sambal Ijo"
+          },
+          {
+            "product_id": "P018",
+            "product_name": "Nasi Ayam Sambal"
+          },
+          {
+            "product_id": "P019",
+            "product_name": "Nasi Goreng"
+          },
+          {
+            "product_id": "P020",
+            "product_name": "Mie Ayam"
+          },
+          {
+            "product_id": "P021",
+            "product_name": "Dimsum Ayam"
+          },
+          {
+            "product_id": "P022",
+            "product_name": "Dimsum Udang"
+          },
+          {
+            "product_id": "P023",
+            "product_name": "Risoles Mayo"
+          },
+          {
+            "product_id": "P024",
+            "product_name": "Pastel Ayam"
+          },
+          {
+            "product_id": "P025",
+            "product_name": "Cookies Cokelat"
+          },
+          {
+            "product_id": "P026",
+            "product_name": "Kue Kacang"
+          },
+          {
+            "product_id": "P027",
+            "product_name": "Es Kopi Pandan"
+          },
+          {
+            "product_id": "P028",
+            "product_name": "Thai Tea"
+          },
+          {
+            "product_id": "P029",
+            "product_name": "Puding Cokelat"
+          },
+          {
+            "product_id": "P030",
+            "product_name": "Puding Mangga"
+          }
+        ]
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/products.json",
+        "count": 30,
+        "products": [
+          {
+            "product_id": "P001",
+            "product_name": "Kopi Susu Gula Aren"
+          },
+          {
+            "product_id": "P002",
+            "product_name": "Es Teh Manis"
+          },
+          {
+            "product_id": "P003",
+            "product_name": "Matcha Latte"
+          },
+          {
+            "product_id": "P004",
+            "product_name": "Cokelat Latte"
+          },
+          {
+            "product_id": "P005",
+            "product_name": "Lemon Tea"
+          },
+          {
+            "product_id": "P006",
+            "product_name": "Roti Cokelat"
+          },
+          {
+            "product_id": "P007",
+            "product_name": "Roti Keju"
+          },
+          {
+            "product_id": "P008",
+            "product_name": "Donat Gula"
+          },
+          {
+            "product_id": "P009",
+            "product_name": "Donat Cokelat"
+          },
+          {
+            "product_id": "P010",
+            "product_name": "Brownies Slice"
+          },
+          {
+            "product_id": "P011",
+            "product_name": "Cheesecake Slice"
+          },
+          {
+            "product_id": "P012",
+            "product_name": "Pisang Cokelat"
+          },
+          {
+            "product_id": "P013",
+            "product_name": "Cireng Isi"
+          },
+          {
+            "product_id": "P014",
+            "product_name": "Keripik Pisang"
+          },
+          {
+            "product_id": "P015",
+            "product_name": "Keripik Singkong"
+          },
+          {
+            "product_id": "P016",
+            "product_name": "Sambal Matah"
+          },
+          {
+            "product_id": "P017",
+            "product_name": "Sambal Ijo"
+          },
+          {
+            "product_id": "P018",
+            "product_name": "Nasi Ayam Sambal"
+          },
+          {
+            "product_id": "P019",
+            "product_name": "Nasi Goreng"
+          },
+          {
+            "product_id": "P020",
+            "product_name": "Mie Ayam"
+          },
+          {
+            "product_id": "P021",
+            "product_name": "Dimsum Ayam"
+          },
+          {
+            "product_id": "P022",
+            "product_name": "Dimsum Udang"
+          },
+          {
+            "product_id": "P023",
+            "product_name": "Risoles Mayo"
+          },
+          {
+            "product_id": "P024",
+            "product_name": "Pastel Ayam"
+          },
+          {
+            "product_id": "P025",
+            "product_name": "Cookies Cokelat"
+          },
+          {
+            "product_id": "P026",
+            "product_name": "Kue Kacang"
+          },
+          {
+            "product_id": "P027",
+            "product_name": "Es Kopi Pandan"
+          },
+          {
+            "product_id": "P028",
+            "product_name": "Thai Tea"
+          },
+          {
+            "product_id": "P029",
+            "product_name": "Puding Cokelat"
+          },
+          {
+            "product_id": "P030",
+            "product_name": "Puding Mangga"
+          }
+        ]
+      },
+      "latency_ms": 11.79,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "products-list-extra-field",
+      "tool": "list_products",
+      "arguments": {
+        "unexpected": "value"
+      },
+      "input": {
+        "unexpected": "value"
+      },
+      "purpose": "products list extra field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen berisi field yang tidak diizinkan."
+        }
+      },
+      "latency_ms": 12.32,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-valid-first-sale",
+      "tool": "get_sale_transaction",
+      "arguments": {
+        "sale_id": 1
+      },
+      "input": {
+        "sale_id": 1
+      },
+      "purpose": "transaction valid first sale",
+      "expected": {
+        "status": "ok",
+        "recorded": true,
+        "sale_id": 1,
+        "sale_date": "2026-01-01",
+        "product_id": "P001",
+        "product_name": "Kopi Susu Gula Aren",
+        "quantity_sold": 15,
+        "selling_price_idr": 15000,
+        "total_idr": 225000
+      },
+      "actual": {
+        "status": "ok",
+        "source": "data/smartbiz_json/sales.json",
+        "recorded": true,
+        "sale_id": 1,
+        "sale_date": "2026-01-01",
+        "product_id": "P001",
+        "product_name": "Kopi Susu Gula Aren",
+        "quantity_sold": 15,
+        "selling_price_idr": 15000,
+        "total_idr": 225000
+      },
+      "latency_ms": 11.83,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-id-minimum-invalid",
+      "tool": "get_sale_transaction",
+      "arguments": {
+        "sale_id": 0
+      },
+      "input": {
+        "sale_id": 0
+      },
+      "purpose": "transaction id minimum invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "sale_id harus berupa bilangan bulat positif."
+        }
+      },
+      "latency_ms": 9.95,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-id-maximum-boundary-not-found",
+      "tool": "get_sale_transaction",
+      "arguments": {
+        "sale_id": 1000000000
+      },
+      "input": {
+        "sale_id": 1000000000
+      },
+      "purpose": "transaction id maximum boundary not found",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "not_found"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "not_found",
+          "message": "Transaksi dengan sale_id tersebut tidak tercatat pada data penjualan SmartBiz."
+        }
+      },
+      "latency_ms": 10.43,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-id-over-maximum-invalid",
+      "tool": "get_sale_transaction",
+      "arguments": {
+        "sale_id": 1000000001
+      },
+      "input": {
+        "sale_id": 1000000001
+      },
+      "purpose": "transaction id over maximum invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "sale_id harus berupa bilangan bulat positif."
+        }
+      },
+      "latency_ms": 10.01,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-id-boolean-invalid",
+      "tool": "get_sale_transaction",
+      "arguments": {
+        "sale_id": true
+      },
+      "input": {
+        "sale_id": true
+      },
+      "purpose": "transaction id boolean invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "sale_id harus berupa bilangan bulat positif."
+        }
+      },
+      "latency_ms": 10.76,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-id-float-invalid",
+      "tool": "get_sale_transaction",
+      "arguments": {
+        "sale_id": 1.0
+      },
+      "input": {
+        "sale_id": 1.0
+      },
+      "purpose": "transaction id float invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "sale_id harus berupa bilangan bulat positif."
+        }
+      },
+      "latency_ms": 11.27,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-id-string-invalid",
+      "tool": "get_sale_transaction",
+      "arguments": {
+        "sale_id": "1"
+      },
+      "input": {
+        "sale_id": "1"
+      },
+      "purpose": "transaction id string invalid",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "sale_id harus berupa bilangan bulat positif."
+        }
+      },
+      "latency_ms": 9.77,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-required-field",
+      "tool": "get_sale_transaction",
+      "arguments": {},
+      "input": {},
+      "purpose": "transaction required field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen wajib tidak lengkap."
+        }
+      },
+      "latency_ms": 11.14,
+      "status": "PASS",
+      "error": null
+    },
+    {
+      "id": "transaction-extra-field",
+      "tool": "get_sale_transaction",
+      "arguments": {
+        "sale_id": 1,
+        "unexpected": "value"
+      },
+      "input": {
+        "sale_id": 1,
+        "unexpected": "value"
+      },
+      "purpose": "transaction extra field",
+      "expected": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument"
+        }
+      },
+      "actual": {
+        "status": "error",
+        "error": {
+          "code": "invalid_argument",
+          "message": "Argumen berisi field yang tidak diizinkan."
+        }
+      },
+      "latency_ms": 10.85,
+      "status": "PASS",
+      "error": null
+    }
+  ]
+}

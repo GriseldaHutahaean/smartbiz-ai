@@ -765,15 +765,18 @@ body,
 }
 
 #workspace-layout {
-  height: calc(100vh - 68px);
-  min-height: 580px;
+  height: auto;
+  min-height: calc(100vh - 68px);
   gap: 22px;
   padding: 8px clamp(24px, 2vw, 32px) 22px;
   background: #FFFFFF;
 }
 
 #workspace-sidebar {
-  position: relative;
+  position: sticky;
+  top: 12px;
+  align-self: flex-start;
+  max-height: calc(100vh - 88px);
   width: 270px;
   max-width: 270px;
   flex-basis: 270px;
@@ -1060,8 +1063,10 @@ body,
 }
 
 #workspace-chat code,
-#transparency code {
+#transparency code,
+#transparency .prose code {
   background: rgba(35, 67, 53, 0.08) !important;
+  background-color: rgba(35, 67, 53, 0.08) !important;
   color: #1F3A2E !important;
   padding: 1px 6px;
   border-radius: 6px;

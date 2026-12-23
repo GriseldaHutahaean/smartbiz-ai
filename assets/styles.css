@@ -917,6 +917,7 @@ body,
   box-sizing: border-box;
 }
 #main-content > #welcome { flex: 1 0 auto; }
+#main-content > #agent-activity,
 #main-content > #transparency {
   position: static !important;
   left: auto !important;
@@ -1047,7 +1048,7 @@ body,
   box-shadow: 0 4px 13px rgba(54, 221, 176, 0.24) !important;
 }
 #send-message:disabled { opacity: 0.55; }
-#transparency {
+#agent-activity, #transparency {
   flex: 0 0 auto;
   overflow: hidden;
   border: 1px solid rgba(35, 67, 53, 0.07) !important;
@@ -1055,6 +1056,19 @@ body,
   background: rgba(255, 255, 255, 0.68) !important;
 }
 #transparency > div, #transparency summary { color: #34423B !important; }
+#agent-activity .prose { max-height: min(32vh, 18rem); overflow-y: auto; overflow-wrap: anywhere; }
+#agent-activity .prose p { margin: 0; padding: .25rem .6rem; color: var(--ink); }
+#agent-activity .activity-row::before {
+  content: ""; display: inline-block; width: .45rem; height: .45rem;
+  border-radius: 50%; background: #689887; margin-inline-end: .55rem;
+}
+#agent-activity .activity-success::before { background: #216c55; }
+#agent-activity .activity-warning::before { background: #996300; }
+#agent-activity .activity-failed::before { background: #ab4040; }
+@media (prefers-reduced-motion: no-preference) {
+  #agent-activity .activity-processing:last-child::before { animation: activity-pulse 1.2s ease-in-out infinite alternate; }
+  @keyframes activity-pulse { to { opacity: .45; } }
+}
 #citation-selector input { color: var(--ink) !important; }
 
 #citation-selector input {
@@ -1117,4 +1131,19 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .suggestion-pill, .sidebar-shortcut { transition: none; }
+}
+
+#workspace-chat .sb-thinking, #workspace-chat details > summary {
+  color: #52685e; font-size: .88em;
+}
+#workspace-chat details > summary { cursor: pointer; }
+#workspace-chat .sb-thinking::before {
+  content: ""; display: inline-block; margin-inline-end: .5em;
+  width: .55em; height: .55em; border-radius: 50%; background: #216c55;
+}
+#workspace-chat .sb-cursor { color: #216c55; }
+@media (prefers-reduced-motion: no-preference) {
+  #workspace-chat .sb-thinking::before, #workspace-chat .sb-cursor {
+    animation: activity-pulse .75s ease-in-out infinite alternate;
+  }
 }

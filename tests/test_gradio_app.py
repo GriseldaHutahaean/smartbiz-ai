@@ -39,6 +39,32 @@ async def _collect_frames(async_iter: Any) -> list[Any]:
     return [frame async for frame in async_iter]
 
 
+def test_activity_is_visible_while_tool_pending_and_never_renders_model_text():
+    async def run():
+        release = asyncio.Event()
+
+        async def pending(query, **kwargs):
+            yield {"type": "decision", "iteration": 1, "action": "call_tool",
+                   "thought": "PRIVATE_SENTINEL", "arguments": {"token": "SECRET_SENTINEL"}}
+            await release.wait()
+            yield {"type": "result", "result": {"status": "complete", "answer": "Selesai.",
+                                                "trace": [], "sources": [], "citations": []}}
+
+        stream = stream_chat_response("Cek stok", [], query_stream_fn=pending)
+        first = await anext(stream)
+        live = await anext(stream)
+        assert "Permintaan diterima" in first[7]
+        assert "Memilih eksekusi MCP" in live[7]
+        assert live[2] == {} and live[1][-1] == first[1][-1]
+        assert "SENTINEL" not in str(live)
+        release.set()
+        final = (await _collect_frames(stream))[-1]
+        assert live[7] in final[7] and final[7] == final[2]["activity_markdown"]
+        assert final[1][-1]["content"] == "Selesai."
+
+    asyncio.run(run())
+
+
 def test_build_demo_creates_gradio_blocks_and_exposes_components():
     app_demo = build_demo()
     assert isinstance(app_demo, gr.Blocks)
@@ -54,7 +80,6 @@ def test_build_demo_creates_gradio_blocks_and_exposes_components():
         "citations_panel",
         "citation_selector",
         "citation_detail_panel",
-        "react_accordion",
         "trace_summary_panel",
         "trace_panel",
         "outputs",

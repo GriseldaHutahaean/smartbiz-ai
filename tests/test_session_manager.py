@@ -44,6 +44,8 @@ def test_three_turn_callback_context_and_session_isolation():
         assert [len(history) for _, history in seen] == [0, 2, 4]
         assert "Kopi Susu Gula Aren" in seen[-1][1][0]["content"]
         restored = switch_chat(workspace["active_id"], workspace)
+        assert len(active_conversation(workspace)["activities"]) == 3
+        assert restored[7].count("<details>") == 2
         assert len(restored[1]) == 6
         assert restored[2]["status"] == "complete"
         other = create_workspace()
@@ -78,7 +80,8 @@ def test_gradio_load_initializes_independent_session_states():
         for index, state in enumerate(sessions):
             response = await demo.process_api(load_id, [None], state=state,
                                               session_hash=f"startup-{index}")
-            assert len(response["data"]) == 12
+            assert len(response["data"]) == len(demo.smartbiz_components["workspace_outputs"])
+            assert response["data"][1]["visible"] is False
             assert isinstance(state[state_component._id], dict)
         assert sessions[0][state_component._id]["session_id"] != sessions[1][state_component._id]["session_id"]
     asyncio.run(run())

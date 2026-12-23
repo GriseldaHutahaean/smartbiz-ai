@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+from html import escape
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -25,10 +27,10 @@ load_dotenv()
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
-REQUEST_TIMEOUT_SECONDS = 90.0
+REQUEST_TIMEOUT_SECONDS = 55.0
 GRADIO_MCP_TIMEOUT_SECONDS = 20.0
-STREAM_CHUNK_SIZE_WORDS = 8
-STREAM_CHUNK_DELAY_SECONDS = 0.015
+STREAM_CHUNK_SIZE_WORDS = 2
+STREAM_CHUNK_DELAY_SECONDS = 0.0
 SUGGESTED_QUESTIONS = (
     (
         "sop",
@@ -70,7 +72,8 @@ def public_payload(value: Any) -> Any:
     if isinstance(value, dict):
         output = {}
         for key, item in value.items():
-            if key.lower() in {"api_key", "authorization", "credential", "password", "secret", "token"}:
+            if key.lower() in {"thought", "decision_summary", "system_prompt", "api_key",
+                               "authorization", "credential", "password", "secret", "token"}:
                 continue
             if key == "error" and item:
                 output[key] = {"code": item.get("code", "error"), "message": "Operasi tidak berhasil."} if isinstance(item, dict) else "Operasi tidak berhasil."
@@ -328,15 +331,12 @@ def format_mcp_status_summary(
             retry_note = " [retry]" if step.get("retry_allowed") else ""
             lines.append(f"  - `{tool_name}` -> `{step_status}`{latency_text}{retry_note}")
             observation = step.get("observation")
-            if isinstance(observation, dict):
-                observation_text = json.dumps(
-                    observation,
-                    ensure_ascii=False,
-                    sort_keys=True,
-                )
-                if len(observation_text) > 360:
-                    observation_text = observation_text[:357].rstrip() + "..."
-                lines.append(f"    - Data tool: `{observation_text}`")
+            if step_status == "ok" and isinstance(observation, dict):
+                fields = {k: observation[k] for k in ("selling_price_idr", "current_stock",
+                          "original_price_idr", "discount_amount_idr", "final_price_idr")
+                          if type(observation.get(k)) in (int, float)}
+                if fields:
+                    lines.append(f"    - Bukti numerik: `{json.dumps(fields)}`")
 
     if sources:
         source_items = ", ".join(
@@ -475,14 +475,6 @@ def format_react_trace_summary(trace: list[dict[str, Any]] | None) -> str:
         status = step.get("status", "unknown")
         lines.append(f"**Langkah {idx} · `{action}` · `{status}`**")
 
-        summary = step.get("decision_summary")
-        if isinstance(summary, str):
-            cleaned_summary = " ".join(summary.split())
-            if cleaned_summary and "thought" not in cleaned_summary.lower() and "decision_summary" not in cleaned_summary.lower():
-                if len(cleaned_summary) > 200:
-                    cleaned_summary = cleaned_summary[:199].rstrip() + "…"
-                lines.append(f"- **Ringkasan:** {cleaned_summary}")
-
         if step.get("tool"):
             latency = step.get("latency_ms")
             latency_text = f" | {latency:.0f} ms" if isinstance(latency, (int, float)) else ""
@@ -556,6 +548,39 @@ def _safe_react_trace(trace: list[dict[str, Any]] | None) -> list[dict[str, Any]
     ]
 
 
+def _activity_event(event, tools):
+    """Render operational event fields only, never model text or tool payloads."""
+    kind = event.get("type")
+    action = event.get("action")
+    tool = event.get("tool")
+    tool_label = f" · {tool}" if isinstance(tool, str) and tool in tools and tool.isidentifier() else ""
+    if kind == "stage":
+        return {
+            "validate": "Memeriksa pertanyaan",
+            "mcp_connect": "Menghubungkan MCP",
+            "thinking": f"ReAct · merencanakan iterasi {event['iteration']}" if isinstance(event.get("iteration"), int) else "ReAct · merencanakan aksi",
+            "drafting": "Menyusun jawaban dari bukti",
+            "direct_route": "Direct Tool Execution · rute deterministik",
+            "mcp_start": "Menjalankan MCP" + tool_label,
+            "rag_start": "Mencari dokumen SKORPUS di ChromaDB",
+            "grounding": "Memvalidasi jawaban terhadap bukti",
+            "error": "Operasi gagal",
+        }.get(event.get("stage"))
+    if kind == "mcp_ready":
+        return "✓ MCP terhubung"
+    if kind == "decision":
+        return {"retrieve": "Memilih pencarian dokumen", "call_tool": "Memilih eksekusi MCP",
+                "answer": "Menyiapkan jawaban", "clarify": "Memerlukan klarifikasi"}.get(action)
+    if kind == "step":
+        step = event.get("step") or {}
+        status = event.get("status") or step.get("status")
+        label = "MCP" + tool_label if action == "call_tool" else "RAG · retrieve"
+        return ("✓ " if status in {"ok", "success", "complete"} else "• ") + label + (
+            " · berhasil" if status in {"ok", "success", "complete"} else " · " +
+            (status if status in {"not_found", "empty", "timeout", "error", "failed"} else "selesai"))
+    return None
+
+
 async def stream_chat_response(
     user_message: str,
     chat_history: list[dict[str, str]] | None,
@@ -601,12 +626,23 @@ async def stream_chat_response(
         return
 
     history.append({"role": "user", "content": cleaned})
-    history.append({"role": "assistant", "content": "_Memproses pertanyaan SmartBiz AI..._"})
+    history.append({"role": "assistant", "content": ""})
 
     live_trace: list[dict[str, Any]] = []
     live_tools: list[str] = []
     mcp_connected = False
     stage_message = "Menginisialisasi agen..."
+    activity = []
+
+    def activity_summary():
+        return "\n\n".join(activity)
+
+    def record_activity(label, state="processing"):
+        elapsed = time.perf_counter() - request_started
+        activity.append(f'<p class="activity-row activity-{state}">'
+                        f'<small>{elapsed:.2f} s</small> · {escape(label)}</p>')
+
+    record_activity("Permintaan diterima", "success")
 
     yield (
         "",
@@ -620,22 +656,13 @@ async def stream_chat_response(
         "_Menunggu hasil retrieval RAG..._",
         gr.update(choices=[], value=None),
         "_Menunggu sitasi terverifikasi..._",
-        format_react_trace_summary([]),
+        activity_summary(),
         [],
     )
 
     final_result: dict[str, Any] | None = None
     progress_ttft_ms = (time.perf_counter() - request_started) * 1000
-    if query_stream_fn is stream_smartbiz_query:
-        query_stream = query_stream_fn(
-            cleaned,
-            conversation_history=prior_history,
-        )
-    else:
-        query_stream = query_stream_fn(
-            cleaned,
-            conversation_history=prior_history,
-        )
+    query_stream = query_stream_fn(cleaned, conversation_history=prior_history)
     try:
         async for event in query_stream:
             event = public_payload(event)
@@ -660,7 +687,12 @@ async def stream_chat_response(
 
             progress_text = _format_live_progress(event)
             stage_message = progress_text.strip("_")
-            history[-1] = {"role": "assistant", "content": progress_text}
+            label = _activity_event(event, live_tools)
+            if label:
+                state = "success" if label.startswith("✓") else "processing"
+                if event.get("stage") == "error" or event.get("status") in {"failed", "error", "timeout"}:
+                    state = "failed"
+                record_activity(label, state)
 
             yield (
                 "",
@@ -692,9 +724,11 @@ async def stream_chat_response(
                 "_Menunggu verifikasi bukti..._",
                 gr.update(choices=[], value=None),
                 "_Menunggu sitasi terverifikasi..._",
-                format_react_trace_summary(live_trace),
+                activity_summary(),
                 _safe_react_trace(live_trace),
             )
+    except Exception:
+        final_result = _error_result("error", "Respons terhenti. Silakan kirim ulang pertanyaan Anda.")
     finally:
         aclose = getattr(query_stream, "aclose", None)
         if callable(aclose):
@@ -717,7 +751,18 @@ async def stream_chat_response(
     )
     status_md = format_mcp_status_summary(final_result, mcp_connected=mcp_connected)
     final_trace = final_result.get("trace") or []
-    trace_md = format_react_trace_summary(final_trace)
+    terminal = final_result.get("status")
+    record_activity({"complete": "✓ Selesai", "refused": "Jawaban ditahan",
+                     "clarification": "Perlu klarifikasi", "timeout": "Permintaan melewati batas waktu"
+                     }.get(terminal, "Permintaan tidak selesai"),
+                    "success" if terminal == "complete" else
+                    "warning" if terminal in {"refused", "clarification"} else "failed")
+    trace_md = activity_summary()
+    if final_result.get("sources") or final_result.get("citations"):
+        trace_md += "\n\n_Evidence dan referensi tersedia di Sources & transparency._"
+    final_result["activity_markdown"] = trace_md
+    final_result["activity_steps"] = len(activity)
+    final_result["activity_seconds"] = round(time.perf_counter() - request_started, 2)
 
     chunks = _chunk_text_for_stream(full_reply)
     validated_at = time.perf_counter()
@@ -749,8 +794,6 @@ async def stream_chat_response(
             trace_md,
             _safe_react_trace(final_trace),
         )
-        if not is_last and chunk_delay_seconds > 0:
-            await asyncio.sleep(chunk_delay_seconds)
 
 
 async def handle_chat_submit(
@@ -889,8 +932,10 @@ def build_demo() -> gr.Blocks:
                                                placeholder="Ask anything about your business...", lines=2, max_lines=6,
                                                scale=8, elem_id="message-input")
                         send_btn = gr.Button("↑", variant="primary", scale=1, min_width=52, elem_id="send-message")
-                    gr.Markdown("Grounded in your business data. Review sources and execution details below.",
+                    gr.Markdown("Grounded in your business data. Review sources below.",
                                 elem_classes=["quiet-note"])
+                    trace_summary_panel = gr.State("")
+                    trace_panel = gr.State([])
                     with gr.Accordion("Sources & transparency", open=False, elem_id="transparency") as transparency_accordion:
                         with gr.Accordion("System & live tool status", open=True):
                             status_panel = gr.Markdown("_Menunggu pertanyaan pengguna..._")
@@ -900,10 +945,6 @@ def build_demo() -> gr.Blocks:
                                                            interactive=True, elem_id="citation-selector")
                             citation_detail_panel = gr.Markdown(
                                 "_Pilih sitasi RAG untuk melihat detail dokumen, chunk ID, dan verifikasi sumber._")
-                        with gr.Accordion("Execution summary (ReAct)", open=True) as react_accordion:
-                            trace_summary_panel = gr.Markdown("_Belum ada jejak eksekusi ReAct._")
-                            with gr.Accordion("Rincian eksekusi aman", open=False):
-                                trace_panel = gr.JSON(label="Ringkasan operasional")
 
         outputs = [msg_input, chatbot, last_result_state, status_panel, citations_panel,
                    citation_selector, citation_detail_panel, trace_summary_panel, trace_panel]
@@ -916,7 +957,27 @@ def build_demo() -> gr.Blocks:
 
         def visible_chat(frame):
             frame = list(frame)
-            frame[1] = gr.update(value=frame[1], visible=bool(frame[1]))
+            messages = [dict(m) for m in frame[1]]
+            state = frame[9]
+            saved = state["conversations"][state["active_id"]].get("activities", [])
+            current = frame[7].partition("<details>")[0]
+            traces = list(saved)
+            if messages and not frame[2]:
+                traces.append(current)
+            assistants = [m for m in messages if m["role"] == "assistant"]
+            for message, trace in zip(reversed(assistants), reversed(traces)):
+                rows = re.findall(r"<small>([\d.]+) s</small> · ([^<]+)</p>", trace)
+                if not rows:
+                    continue
+                duration, label = rows[-1]
+                if not message["content"]:
+                    message["content"] = f'<span class="sb-thinking">{label}</span>'
+                else:
+                    details = "<br>".join(row[1] for row in rows)
+                    cursor = '<span class="sb-cursor">▌</span>' if message is assistants[-1] and not frame[2] else ""
+                    message["content"] = (f"<details><summary>Diproses dalam {duration} dtk</summary>"
+                                          f"{details}</details>\n\n{message['content']}{cursor}")
+            frame[1] = gr.update(value=messages, visible=bool(messages))
             return frame
 
         async def submit_visible(message, state):
@@ -937,29 +998,24 @@ def build_demo() -> gr.Blocks:
             label = "Show sidebar" if collapsed else "Collapse sidebar"
             return collapsed, gr.update(visible=not collapsed), label
 
-        submission = gr.on(
+        manual = gr.on(
             triggers=[send_btn.click, msg_input.submit], fn=lambda: set_controls(False),
             inputs=None, outputs=controls, queue=False, api_name=None,
-        ).then(
-            fn=lambda: gr.update(open=True),
-            inputs=None,
-            outputs=transparency_accordion,
-            queue=False,
-            api_name=None,
-        ).then(fn=submit_visible, inputs=[msg_input, workspace], outputs=workspace_outputs,
-               concurrency_id="workspace-mutations", concurrency_limit=1, api_name=None)
-        # .then also runs on failure, so a failed request does not strand disabled controls.
-        submission.then(fn=lambda: set_controls(True), inputs=None, outputs=controls,
-                        queue=False, api_name=None)
-        for button, (_, _, prompt) in zip(
-            suggestion_buttons.values(),
-            SUGGESTED_QUESTIONS,
-        ):
-            button.click(fn=lambda text=prompt: text, inputs=None, outputs=msg_input,
-                         queue=False, api_name=None)
-        for button, (_, _, prompt) in zip(sidebar_shortcuts.values(), SUGGESTED_QUESTIONS):
-            button.click(fn=lambda text=prompt: text, inputs=None, outputs=msg_input,
-                         queue=False, api_name=None)
+        )
+        def bind_submission(trigger):
+            submission = trigger.then(fn=submit_visible, inputs=[msg_input, workspace],
+                                      outputs=workspace_outputs, concurrency_id="workspace-mutations",
+                                      concurrency_limit=1, api_name=None, stream_every=0.02, show_progress="hidden")
+            submission.then(fn=lambda: set_controls(True), inputs=None, outputs=controls,
+                            queue=False, api_name=None)
+
+        bind_submission(manual)
+        for key, _, prompt in SUGGESTED_QUESTIONS:
+            for button in (suggestion_buttons[key], sidebar_shortcuts[key]):
+                shortcut = button.click(fn=lambda text=prompt: text, inputs=None, outputs=msg_input,
+                                        queue=False, api_name=None)
+                bind_submission(shortcut.then(fn=lambda: set_controls(False), inputs=None,
+                                              outputs=controls, queue=False, api_name=None))
         for trigger, callback, inputs in [
             (new_btn.click, new_visible, [workspace]),
             (clear_btn.click, clear_visible, [workspace]),
@@ -985,7 +1041,7 @@ def build_demo() -> gr.Blocks:
             "clear_btn": clear_btn, "last_result_state": last_result_state,
             "status_panel": status_panel, "citations_panel": citations_panel,
             "citation_selector": citation_selector, "citation_detail_panel": citation_detail_panel,
-            "react_accordion": react_accordion, "trace_summary_panel": trace_summary_panel,
+            "trace_summary_panel": trace_summary_panel,
             "trace_panel": trace_panel, "outputs": outputs, "workspace_state": workspace,
             "conversation_dropdown": conversation, "welcome": welcome, "new_btn": new_btn,
             "search_input": search, "workspace_outputs": workspace_outputs,

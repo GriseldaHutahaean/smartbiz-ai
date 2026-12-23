@@ -38,6 +38,10 @@ def save_turn(workspace: dict, messages: list, result: dict) -> dict:
     conversation = active_conversation(workspace)
     conversation["messages"] = deepcopy(messages[-MAX_MESSAGES:])
     conversation["result"] = deepcopy(result)
+    if result.get("activity_markdown"):
+        activities = conversation.setdefault("activities", [])
+        activities.append(result["activity_markdown"])
+        del activities[:max(0, len(activities) - MAX_MESSAGES // 2)]
     first_user = next((m["content"] for m in messages if m["role"] == "user"), "New conversation")
     conversation["title"] = first_user[:64]
     return workspace

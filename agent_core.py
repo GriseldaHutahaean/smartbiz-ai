@@ -890,7 +890,10 @@ class AgentCore:
                     query,
                     list(evidence_by_id.values()),
                 )
-                if force_answer:
+                sop_excerpt = _documented_steps(query, evidence_by_id.values()) if required_rag and not required_tools else None
+                if sop_excerpt:
+                    decision = {"action": "answer", "decision_summary": "Mengutip tahapan dari SOP yang cocok."}
+                elif force_answer:
                     decision = {
                         "action": "answer",
                         "decision_summary": (
@@ -908,6 +911,10 @@ class AgentCore:
                             "status": "forced_after_duplicate_retrieval",
                         },
                     )
+                elif (required_rag and not required_tools and not used_actions
+                      and isinstance(self.model, GeminiModel)):
+                    decision = {"action": "retrieve", "retrieval_query": query,
+                                "decision_summary": "Menelusuri dokumen untuk permintaan prosedur."}
                 elif deterministic_answer is not None:
                     decision = {
                         "action": "answer",
@@ -922,8 +929,11 @@ class AgentCore:
                     and not evidence_by_id
                 ):
                     tool_name = next(iter(required_tools))
-                    arguments = _required_tool_arguments(tool_name, query, None)
+                    arguments = _required_tool_arguments(tool_name, query, None,
+                        product_fallback=_product_from_conversation_context(conversation_context, query))
                     if arguments is not None:
+                        await _emit_event(on_event, {"type": "stage", "stage": "direct_route",
+                                                     "tool": tool_name})
                         decision = {
                             "action": "call_tool",
                             "tool_name": tool_name,
@@ -1280,6 +1290,7 @@ class AgentCore:
 
                     rag_started = time.perf_counter()
                     try:
+                        await _emit_event(on_event, {"type": "stage", "stage": "rag_start"})
                         result = await asyncio.to_thread(
                             self.rag.retrieve,
                             search_query,
@@ -1568,6 +1579,8 @@ class AgentCore:
 
                         try:
 
+                            await _emit_event(on_event, {"type": "stage", "stage": "mcp_start",
+                                                         "tool": name})
                             observation = await mcp.call_tool(
                                 name,
                                 arguments,
@@ -1692,6 +1705,13 @@ class AgentCore:
 
                         if status == "ok":
 
+                            units = _purchase_units(query)
+                            price = observation.get("selling_price_idr")
+                            if name == "get_product_price" and units and type(price) is int and price >= 0:
+                                observation = {**observation, "calculation": {
+                                    "quantity": units, "total_idr": units * price,
+                                }}
+
                             evidence_id = (
                                 "mcp:"
                                 + hashlib.sha256(
@@ -1722,6 +1742,14 @@ class AgentCore:
                             break
 
                         tool_failure_count += 1
+
+                        if (name in {"get_product_stock", "get_product_price", "calculate_product_discount"}
+                                and error_code == "not_found"):
+                            return self._result(
+                                "clarification",
+                                "Produk tersebut tidak ditemukan dalam data SmartBiz. Periksa nama produk dan coba lagi.",
+                                trace, started,
+                            )
 
                         if not retry_allowed:
                             break
@@ -1901,7 +1929,7 @@ class AgentCore:
                             "message": "Menyusun dan memvalidasi jawaban terhadap bukti...",
                         },
                     )
-                    deterministic_answer = _deterministic_mcp_answer(
+                    deterministic_answer = sop_excerpt or _deterministic_mcp_answer(
                         query,
                         list(evidence_by_id.values()),
                     )
@@ -2122,6 +2150,7 @@ class AgentCore:
 
                     # Check all gathered RAG and MCP evidence, not only
                     # evidence IDs selected by the answer drafter.
+                    await _emit_event(on_event, {"type": "stage", "stage": "grounding"})
                     grounding_started = time.perf_counter()
                     numeric_grounded = _numeric_claims_supported(
                         answer_text,
@@ -2264,6 +2293,12 @@ class AgentCore:
             asyncio.TimeoutError,
         ) as error:
 
+            cause = error.__cause__
+            upstream_failure = isinstance(cause, (TimeoutError, httpx.TransportError)) or (
+                cause is not None and type(cause).__module__.startswith("google.genai")
+            )
+            logger.warning("Agent stopped: %s (cause=%s)", type(error).__name__,
+                           type(cause).__name__ if cause else "none")
             trace.append({
                 "decision_summary": (
                     "Eksekusi agent gagal dan dihentikan "
@@ -2275,7 +2310,8 @@ class AgentCore:
 
             return self._result(
                 "error",
-                (
+                "Layanan Gemini tidak merespons atau menolak permintaan. Silakan coba kembali."
+                if upstream_failure else (
                     "Agent tidak dapat menyelesaikan permintaan. "
                     "Periksa konfigurasi dan log eksekusi."
                 ),
@@ -2395,9 +2431,45 @@ def _general_ai_benefits_answer(query: str) -> str:
         "kecuali alat yang digunakan memang disetujui untuk menanganinya."
     )
 
+def _documented_steps(query, evidence):
+    """Extract numbered procedure headings from chunks of a matching SOP only."""
+    ignored = {"bagaimana", "jelaskan", "prosedur", "sop", "dan", "yang", "langkah", "apa"}
+    terms = set(re.findall(r"[a-z]+", query.casefold())) - ignored
+    if not terms:
+        return None
+    steps = {}
+    for item in evidence:
+        title = Path(str(item.get("citation", {}).get("source_file", ""))).stem.casefold()
+        if item.get("kind") != "rag" or not terms.issubset(re.findall(r"[a-z]+", title)):
+            continue
+        for match in re.finditer(r"\bTahap (\d+):\s+([^.:]{3,100}?)\s+Tahap ini\b", item["text"]):
+            section = re.split(r"Penanggung Jawab:|\bTahap \d+:", item["text"][match.end():], maxsplit=1)[0]
+            instructions = re.findall(r"(?:^|\s)\d+\.\s+([^.!?]+[.!?])", section)
+            if instructions:
+                steps[int(match[1])] = (match[2].strip() + ": " + " ".join(instructions), item["id"])
+    if len(steps) < 2:
+        return None
+    ordered = [steps[k] for k in sorted(steps)]
+    return ("Tahapan yang tercantum dalam SOP:\n\n" + "\n".join(f"- {heading}" for heading, _ in ordered),
+            list(dict.fromkeys(source for _, source in ordered)))
+
+
+def _purchase_units(query: str) -> int | None:
+    """Recognize a single, unambiguous purchase-total follow-up."""
+    match = re.fullmatch(
+        r"\s*(?:(?:kalau|jika|bila)\s+)?produk\s+(?:tersebut|itu)\s+"
+        r"dibeli\s+(?:sebanyak\s+)?([1-9]\d{0,5})\s+(?:buah|unit|pcs)"
+        r"\s*[,;]?\s*berapa\s+total(?:nya|\s+harganya)\s*[?.!]?\s*",
+        query, re.IGNORECASE,
+    )
+    return int(match[1]) if match else None
+
+
 def _required_tools_for_query(query: str) -> set[str]:
     """Return MCP tools required by explicit data requests in the query."""
     lowered = query.casefold()
+    if _purchase_units(query):
+        return {"get_product_price"}
     required: set[str] = set()
 
     discount_calculation = re.search(
@@ -2508,9 +2580,7 @@ def _product_from_conversation_context(
     """Resolve a discount follow-up's product from the latest explicit turn."""
     if not re.match(r"\s*(?:kalau|jika|bila)\b", query, re.IGNORECASE):
         return None
-    if not re.search(r"\b(?:diskon|discount|promo|potongan)\b", query, re.IGNORECASE):
-        return None
-    if _discount_percent_from_query(query) is None:
+    if not _purchase_units(query) and _discount_percent_from_query(query) is None:
         return None
 
     for message in reversed(conversation_context):
@@ -2542,6 +2612,8 @@ def _required_tool_arguments(
         "get_product_stock",
         "calculate_product_discount",
     }:
+        if _purchase_units(query):
+            return {"product": product_fallback} if product_fallback else None
         supplied_product = arguments.get("product")
         product = (
             _extract_product_from_query(supplied_product)
@@ -2688,6 +2760,10 @@ def _deterministic_mcp_answer(
         price = payload.get("selling_price_idr")
         if type(price) is not int or price < 0:
             return None
+        units = _purchase_units(query)
+        if units:
+            return (f"Total harga {product}: {format_currency_idr(price * units)}.\n\n"
+                    f"Harga satuan: {format_currency_idr(price)}.\n\nJumlah: {units} unit.", [evidence_id])
         return f"Harga {product} adalah {format_currency_idr(price)}.", [evidence_id]
 
     if tool_name == "get_product_stock":

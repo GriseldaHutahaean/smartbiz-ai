@@ -60,7 +60,7 @@ SUGGESTED_QUESTIONS = (
     (
         "records",
         "Business Records",
-        "Bagaimana prosedur pencatatan transaksi keuangan usaha kecil?",
+        "Bagaimana prosedur pencatatan transaksi penjualan barang tunai di SIAPIK?",
     ),
 )
 
@@ -88,6 +88,60 @@ async def connected_mcp() -> AsyncIterator[MCPConnection]:
     """Open an MCP stdio connection with a startup timeout suited for Gradio."""
     async with MCPConnection(timeout=GRADIO_MCP_TIMEOUT_SECONDS) as connection:
         yield connection
+
+
+class _DashboardMCP:
+    """One stdio owner task per dashboard event loop; only transport is shared."""
+    def __init__(self):
+        self.requests = asyncio.Queue()
+        self.worker = None
+
+    async def _serve(self):
+        current = None
+        try:
+            async with connected_mcp() as connection:
+                while True:
+                    current = await asyncio.wait_for(self.requests.get(), 120)
+                    method, args, result = current
+                    if not result.cancelled():
+                        try:
+                            value = await getattr(connection, method)(*args)
+                        except Exception as exc:
+                            if not result.done():
+                                result.set_exception(exc)
+                            return
+                        if not result.done():
+                            result.set_result(value)
+                    current = None
+        finally:
+            # No caller is left waiting if connection startup or shutdown fails.
+            while current or not self.requests.empty():
+                _, _, result = current or self.requests.get_nowait()
+                current = None
+                if not result.done():
+                    result.set_exception(RuntimeError("Koneksi MCP terputus."))
+
+    async def request(self, method, *args):
+        result = asyncio.get_running_loop().create_future()
+        self.requests.put_nowait((method, args, result))
+        if self.worker is None or self.worker.done():
+            self.worker = asyncio.create_task(self._serve())
+            self.worker.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+        return await asyncio.wait_for(result, GRADIO_MCP_TIMEOUT_SECONDS)
+
+    async def list_tools(self):
+        return await self.request("list_tools")
+
+    async def call_tool(self, name, arguments):
+        return await self.request("call_tool", name, arguments)
+
+
+@asynccontextmanager
+async def dashboard_mcp():
+    loop = asyncio.get_running_loop()
+    if not hasattr(loop, "_smartbiz_mcp"):
+        loop._smartbiz_mcp = _DashboardMCP()
+    yield loop._smartbiz_mcp
 
 
 def _error_result(status: str, message: str) -> dict[str, Any]:
@@ -137,7 +191,7 @@ async def run_smartbiz_query(
 
     core = None
     try:
-        core = core_factory()
+        core = await asyncio.to_thread(core_factory)
         async with mcp_context_factory() as mcp:
             return await asyncio.wait_for(
                 core.run(cleaned_query, mcp, **({"conversation_history": conversation_history} if conversation_history else {})),
@@ -170,7 +224,7 @@ async def stream_smartbiz_query(
     *,
     conversation_history: list[dict[str, str]] | None = None,
     core_factory: Callable[[], Any] = AgentCore,
-    mcp_context_factory: Any = connected_mcp,
+    mcp_context_factory: Any = dashboard_mcp,
     timeout_seconds: float = REQUEST_TIMEOUT_SECONDS,
 ) -> AsyncIterator[dict[str, Any]]:
     """Stream ReAct execution events and finish with the validated AgentCore result."""
@@ -187,7 +241,7 @@ async def stream_smartbiz_query(
 
     core = None
     try:
-        core = core_factory()
+        core = await asyncio.to_thread(core_factory)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + timeout_seconds
 
@@ -927,6 +981,9 @@ def build_demo() -> gr.Blocks:
                     chatbot = gr.Chatbot(label="Conversation", type="messages", height=380,
                                          show_label=False, elem_id="workspace-chat",
                                          allow_tags=False, visible=False)
+                    gr.HTML('<span role="status" class="sb-thinking">Permintaan diterima</span>',
+                            elem_id="submission-receipt", padding=False)
+                    retry_btn = gr.Button("Coba lagi", visible=False, size="sm", elem_id="retry-answer")
                     with gr.Row(elem_id="workspace-composer"):
                         msg_input = gr.Textbox(label="Your message", show_label=False,
                                                placeholder="Ask anything about your business...", lines=2, max_lines=6,
@@ -948,7 +1005,7 @@ def build_demo() -> gr.Blocks:
 
         outputs = [msg_input, chatbot, last_result_state, status_panel, citations_panel,
                    citation_selector, citation_detail_panel, trace_summary_panel, trace_panel]
-        workspace_outputs = [*outputs, workspace, conversation, welcome]
+        workspace_outputs = [*outputs, workspace, conversation, welcome, retry_btn]
         controls = [send_btn, new_btn, clear_btn, conversation, search, msg_input,
                     *suggestion_buttons.values(), *sidebar_shortcuts.values()]
 
@@ -978,6 +1035,7 @@ def build_demo() -> gr.Blocks:
                     message["content"] = (f"<details><summary>Diproses dalam {duration} dtk</summary>"
                                           f"{details}</details>\n\n{message['content']}{cursor}")
             frame[1] = gr.update(value=messages, visible=bool(messages))
+            frame.append(gr.update(visible=frame[2].get("status") in {"error", "timeout"}))
             return frame
 
         async def submit_visible(message, state):
@@ -998,22 +1056,61 @@ def build_demo() -> gr.Blocks:
             label = "Show sidebar" if collapsed else "Collapse sidebar"
             return collapsed, gr.update(visible=not collapsed), label
 
+        # Acknowledge the local click, not a backend stage. Hand over to the
+        # assistant message on the first real frame; don't wait for a round trip.
+        receipt_js = """() => {
+          const receipt = document.getElementById('submission-receipt');
+          const chat = document.getElementById('workspace-chat');
+          if (receipt && chat && !receipt.hasAttribute('data-active')) {
+            receipt.setAttribute('data-active', '');
+            const observer = new MutationObserver(() => {
+              if (chat.querySelector('.sb-thinking') || chat.querySelector('.sb-cursor')) {
+                receipt.removeAttribute('data-active');
+                observer.disconnect();
+              }
+            });
+            observer.observe(chat, {subtree:true, childList:true, characterData:true});
+            receipt._release = () => { receipt.removeAttribute('data-active'); observer.disconnect(); };
+          }
+          return [];
+        }"""
         manual = gr.on(
             triggers=[send_btn.click, msg_input.submit], fn=lambda: set_controls(False),
-            inputs=None, outputs=controls, queue=False, api_name=None,
+            inputs=None, outputs=controls, queue=False, api_name=None, js=receipt_js,
         )
         def bind_submission(trigger):
             submission = trigger.then(fn=submit_visible, inputs=[msg_input, workspace],
                                       outputs=workspace_outputs, concurrency_id="workspace-mutations",
                                       concurrency_limit=1, api_name=None, stream_every=0.02, show_progress="hidden")
             submission.then(fn=lambda: set_controls(True), inputs=None, outputs=controls,
-                            queue=False, api_name=None)
+                            queue=False, api_name=None,
+                            js="() => {document.getElementById('submission-receipt')?._release?.(); return [];}")
 
         bind_submission(manual)
+        async def retry_visible(state):
+            from copy import deepcopy
+            state = deepcopy(state)
+            conversation_state = state["conversations"][state["active_id"]]
+            messages = conversation_state["messages"]
+            if (conversation_state["result"].get("status") not in {"error", "timeout"}
+                    or len(messages) < 2 or messages[-2]["role"] != "user"):
+                yield switch_visible(state["active_id"], state)
+                return
+            query = messages[-2]["content"]
+            del messages[-2:]
+            if conversation_state["result"].get("activity_markdown") and conversation_state.get("activities"):
+                conversation_state["activities"].pop()
+            conversation_state["result"] = {}
+            async for frame in submit_visible(query, state):
+                yield frame
+
+        retry_btn.click(fn=retry_visible, inputs=workspace, outputs=workspace_outputs,
+                        concurrency_id="workspace-mutations", concurrency_limit=1,
+                        show_progress="hidden", stream_every=0.02, api_name=None)
         for key, _, prompt in SUGGESTED_QUESTIONS:
             for button in (suggestion_buttons[key], sidebar_shortcuts[key]):
                 shortcut = button.click(fn=lambda text=prompt: text, inputs=None, outputs=msg_input,
-                                        queue=False, api_name=None)
+                                        queue=False, api_name=None, js=receipt_js)
                 bind_submission(shortcut.then(fn=lambda: set_controls(False), inputs=None,
                                               outputs=controls, queue=False, api_name=None))
         for trigger, callback, inputs in [
@@ -1034,6 +1131,17 @@ def build_demo() -> gr.Blocks:
                      concurrency_id="workspace-mutations", concurrency_limit=1, api_name=None)
         demo.load(fn=lambda state: switch_visible(None, state), inputs=workspace, outputs=workspace_outputs,
                   concurrency_id="workspace-mutations", concurrency_limit=1, api_name=None)
+        async def warm_transport():
+            # Start the read-only tool server while the user reads the welcome screen.
+            # A failed warm-up is retried normally on the next actual request.
+            async with dashboard_mcp() as transport:
+                if transport.worker is None or transport.worker.done():
+                    try:
+                        await transport.list_tools()
+                    except (RuntimeError, TimeoutError):
+                        pass
+        demo.load(fn=warm_transport, inputs=None, outputs=None, queue=False,
+                  show_progress="hidden", api_name=False)
         citation_selector.change(fn=inspect_citation, inputs=[citation_selector, last_result_state],
                                  outputs=citation_detail_panel, api_name=None)
         demo.smartbiz_components = {

@@ -2433,6 +2433,13 @@ def _general_ai_benefits_answer(query: str) -> str:
 
 def _documented_steps(query, evidence):
     """Extract numbered procedure headings from chunks of a matching SOP only."""
+    records = [item for item in evidence if item.get("kind") == "rag"
+               and (item.get("citation") or {}).get("section") == "SIAPIK · Penjualan Barang Tunai"]
+    if records:
+        instructions = [item["text"] for item in records]
+        return ("Untuk **penjualan barang tunai** di SIAPIK:\n\n" +
+                "\n".join(f"- {line}" for line in instructions),
+                [item["id"] for item in records])
     ignored = {"bagaimana", "jelaskan", "prosedur", "sop", "dan", "yang", "langkah", "apa"}
     terms = set(re.findall(r"[a-z]+", query.casefold())) - ignored
     if not terms:

@@ -179,6 +179,54 @@ class RAGPipeline:
         if collection.count() == 0:
             return {"status": "empty", "candidates": [], "evidence": []}
 
+        # A question naming one specific SOP is a document lookup, not a
+        # nearest-neighbour search. Read only chunks actually in this index.
+        terms = _lexical_terms(query) - {"sop", "jelaskan"}
+        if ({"siapik", "penjualan"} <= terms and terms & {"pencatatan", "mencatat", "input"}
+                and not terms & {"kredit", "aset", "ekspor", "retur", "pajak"}
+                and hasattr(collection, "get")):
+            manuals = list((PROJECT_ROOT / "data" / "raw").glob("*Juknis*SIAPIK*Perdagangan*.pdf"))
+            if len(manuals) == 1:
+                rows = collection.get(where={"source_file": manuals[0].name}, include=["documents", "metadatas"])
+                ordered = sorted(zip(rows["ids"], rows["documents"], rows["metadatas"]),
+                                 key=lambda row: row[2].get("chunk_index", 0))
+                for index, (key, doc, _) in enumerate(ordered):
+                    marker = "Dalam proses input transaksi Penjualan Barang Tunai,"
+                    if marker not in doc:
+                        continue
+                    menus = re.findall(r"Pengguna/User memilih menu ([^.]+)\.", doc.partition(marker)[2])
+                    if len(menus) != 3 or index + 2 >= len(ordered):
+                        continue
+                    passages = [(key, "Pilih menu " + " → ".join(menus) + ".")]
+                    # Only copy operational fields present in the contiguous instruction section.
+                    for key2, text2, _ in ordered[index:index + 3]:
+                        fields = re.findall(r"(Memilih Barang \(wajib diisi\)|Jumlah \(wajib diisi\)|Harga \(wajib diisi\)|Memilih Metode Pembayaran|Tanggal Transaksi \(wajib diisi\)|Catatan diisi dengan hal yang perlu dicatat terkait detail transaksi)", text2)
+                        if fields:
+                            passages.append((key2, "; ".join(fields) + "."))
+                    merged = {}
+                    for chunk_id, instruction in passages:
+                        merged.setdefault(chunk_id, []).append(instruction)
+                    chunks = [{"id": chunk_id, "text": " ".join(lines), "source_file": manuals[0].name,
+                               "section": "SIAPIK · Penjualan Barang Tunai", "accepted": True}
+                              for chunk_id, lines in merged.items()]
+                    return {"status": "accepted", "top_similarity": None, "evidence": chunks[:top_k],
+                            "candidates": chunks[:top_k]}
+        matches = [p for p in (PROJECT_ROOT / "data" / "raw").glob("*.pdf")
+                   if p.stem.casefold().startswith("sop-") and len(terms) >= 2
+                   and terms == _lexical_terms(p.stem) - {"sop"}]
+        if len(matches) == 1 and hasattr(collection, "get"):
+            rows = collection.get(where={"source_file": matches[0].name},
+                                  include=["documents", "metadatas"])
+            chunks = [{"id": key, "text": doc, "source_file": meta["source_file"],
+                       "section": _find_section(doc), "chunk_index": meta.get("chunk_index", 0),
+                       "accepted": True, "retrieval_method": "exact_document"}
+                      for key, doc, meta in zip(rows["ids"], rows["documents"], rows["metadatas"])
+                      if doc and meta.get("source_file") == matches[0].name]
+            if chunks:
+                chunks.sort(key=lambda item: item["chunk_index"])
+                return {"status": "accepted", "top_similarity": None,
+                        "evidence": chunks[:top_k], "candidates": chunks[:top_k]}
+
         vector = self._get_model().encode([query.strip()], normalize_embeddings=True)
         result = collection.query(
             query_embeddings=vector.tolist(),

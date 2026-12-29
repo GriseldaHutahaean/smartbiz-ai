@@ -1142,6 +1142,9 @@ body,
   width: .55em; height: .55em; border-radius: 50%; background: #216c55;
 }
 #workspace-chat .sb-cursor { color: #216c55; }
+#submission-receipt:not([data-active]) { display: none !important; }
+#submission-receipt[data-active] { color: #52685e; font-size: .88em; }
+#submission-receipt .sb-thinking::before { content: "●"; color: #216c55; margin-inline-end: .5em; }
 @media (prefers-reduced-motion: no-preference) {
   #workspace-chat .sb-thinking::before, #workspace-chat .sb-cursor {
     animation: activity-pulse .75s ease-in-out infinite alternate;

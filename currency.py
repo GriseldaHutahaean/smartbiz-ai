@@ -14,7 +14,7 @@ _IMPLICIT_CURRENCY = re.compile(
     r"(?P<label>\b(?:harga(?:\s+(?:jual|awal|asli|akhir))?|hpp|"
     r"biaya(?:\s+produksi)?|pendapatan|omzet|revenue|"
     r"diskon(?:\s+nominal)?)\b\s*(?:(?:adalah|sebesar|:|=)\s*)?)"
-    r"(?P<amount>[+-]?\d+(?:[.,]\d+)*)(?!\w|\s*%)",
+    r"(?P<amount>[+-]?\d+(?:[.,]\d+)*)(?!\w|[.,]\d|\s*%)",
     re.IGNORECASE,
 )
 
@@ -59,16 +59,19 @@ def _parse_amount_token(value: str) -> Decimal:
 
 def format_currency_in_text(text: str) -> str:
     """Normalize explicit Rupiah tokens and amounts directly labeled as money."""
+    def format_match(match: re.Match[str]) -> str:
+        # Rounding the mantissa would change Rp1,5 juta into Rp2 juta.
+        if re.match(r"\s*(?:ribu|juta|miliar|thousand|million|billion)\b",
+                    match.string[match.end():], re.I):
+            return match[0]
+        label = match.groupdict().get("label", "")
+        return label + format_currency_idr(_parse_amount_token(match["amount"]))
+
     explicit = _EXPLICIT_CURRENCY.sub(
-        lambda match: format_currency_idr(
-            _parse_amount_token(match.group("amount"))
-        ),
+        format_match,
         text,
     )
     return _IMPLICIT_CURRENCY.sub(
-        lambda match: (
-            match.group("label")
-            + format_currency_idr(_parse_amount_token(match.group("amount")))
-        ),
+        format_match,
         explicit,
     )

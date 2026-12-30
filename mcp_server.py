@@ -27,7 +27,7 @@ TOOL_ARGUMENTS = {
         {"product", "discount_percent"},
         {"product", "discount_percent"},
     ),
-    "summarize_sales": (set(), {"from_date", "to_date"}),
+    "summarize_sales": (set(), {"from_date", "to_date", "assess_restock"}),
     "get_sale_transaction": ({"sale_id"}, {"sale_id"}),
     "list_products": (set(), set()),
 }
@@ -75,9 +75,11 @@ class StrictFastMCP(FastMCP):
                 )
         if name == "summarize_sales" and any(
             value is not None and type(value) is not str
-            for value in arguments.values()
+            for key, value in arguments.items() if key != "assess_restock"
         ):
             return _error("invalid_argument", "Tanggal harus berupa string ISO atau null.")
+        if "assess_restock" in arguments and type(arguments["assess_restock"]) is not bool:
+            return _error("invalid_argument", "assess_restock harus boolean.")
         return await super().call_tool(name, arguments)
 
 
@@ -180,10 +182,40 @@ def _validate_product_query(value: str) -> str | dict[str, Any]:
     return query
 
 
+def _catalog_identity(query: str, catalog) -> str | dict[str, Any]:
+    """Resolve only unique identities. Fuzzy matching never repairs an opaque ID."""
+    from difflib import SequenceMatcher
+
+    def key(text):
+        return "".join(re.sub(r"(?<=\w)nya\b", "", text.casefold()).split())
+
+    needle = key(query)
+    if not needle or re.fullmatch(r"p\d+", needle):
+        return query.upper()
+    exact = [row for row in catalog if key(row["product_name"]) == needle]
+    if len(exact) == 1:
+        return exact[0]["product_id"]
+    scores = sorted(((SequenceMatcher(None, needle, key(row["product_name"])).ratio(), row)
+                     for row in catalog), key=lambda pair: -pair[0])
+    if scores and len(needle) >= 6 and scores[0][0] >= .87 and (
+            len(scores) == 1 or scores[0][0] - scores[1][0] >= .09):
+        return scores[0][1]["product_id"]
+    candidates = [row for score, row in scores if needle in key(row["product_name"])
+                  or (score >= .82 and scores[0][0] - score < .09)]
+    if candidates:
+        return {"status": "ambiguous", "message": "Mohon sebutkan nama produk lengkap.",
+                "options": [dict(row) for row in candidates]}
+    return query
+
+
 def _find_product(query: str) -> dict[str, Any]:
     deadline = time.monotonic() + REQUEST_TIMEOUT_SECONDS
     try:
         with _database_lock:
+            catalog = _DATABASE.execute("SELECT product_id, product_name FROM products").fetchall()
+            identity = _catalog_identity(query, catalog)
+            if isinstance(identity, dict):
+                return identity
             _DATABASE.set_progress_handler(
                 lambda: int(time.monotonic() > deadline),
                 1000,
@@ -199,7 +231,7 @@ def _find_product(query: str) -> dict[str, Any]:
                     WHERE p.product_id = ? OR LOWER(p.product_name) = LOWER(?)
                     GROUP BY p.product_id
                     """,
-                    (query, query),
+                    (identity, query),
                 ).fetchall()
             finally:
                 _DATABASE.set_progress_handler(None, 0)
@@ -325,6 +357,7 @@ def _parse_date(value: str | None, label: str) -> date | None:
 def summarize_sales(
     from_date: str | None = None,
     to_date: str | None = None,
+    assess_restock: bool = False,
 ) -> dict[str, Any]:
     """Summarize actual sales rows and top products for a bounded period."""
     try:
@@ -367,6 +400,18 @@ def summarize_sales(
                     "SELECT MIN(sale_date) AS period_start, "
                     "MAX(sale_date) AS period_end FROM sales"
                 ).fetchone()
+                candidate = None
+                if assess_restock:
+                    candidate = _DATABASE.execute(
+                        "WITH volume AS (SELECT product_id, SUM(quantity_sold) AS quantity_sold "
+                        f"FROM sales{where} GROUP BY product_id), "
+                        "stock AS (SELECT product_id, SUM(quantity_change) AS current_stock "
+                        "FROM inventory_history GROUP BY product_id) "
+                        "SELECT p.product_id, p.product_name, volume.quantity_sold "
+                        "FROM products p JOIN volume USING(product_id) JOIN stock USING(product_id) "
+                        "WHERE stock.current_stock <= p.stock_threshold AND volume.quantity_sold > 0 "
+                        "ORDER BY volume.quantity_sold DESC, p.product_id LIMIT 1", parameters
+                    ).fetchone()
                 top_by_units = _DATABASE.execute(
                     "SELECT s.product_id, p.product_name, "
                     "SUM(s.quantity_sold) AS quantity_sold, "
@@ -425,6 +470,8 @@ def summarize_sales(
             if dataset_period["period_start"] and dataset_period["period_end"] else 0
         ),
         "top_product_by_units": product_summary(top_by_units),
+        **({"restock_candidate": product_summary(candidate),
+            "ranking_source": "products.json + inventory_history.json + sales.json"} if assess_restock else {}),
         "top_product_by_revenue": product_summary(top_by_revenue),
     }
 

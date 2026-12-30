@@ -36,6 +36,9 @@ def test_semantic_overlap_without_answerable_intent_is_insufficient():
 
 def test_relevant_smartbiz_evidence_is_sufficient_for_paraphrased_intents():
     cases = (
+        ("How do I store raw materials?", "Prosedur penyimpanan bahan baku."),
+        ("How do I record a sale?", "Prosedur pencatatan transaksi keuangan."),
+        ("Bagaimana supplier selection?", "Panduan seleksi pemasok."),
         (
             "Apa yang sebaiknya direkap saat membukukan arus kas usaha?",
             "Catat pemasukan dan pengeluaran usaha untuk menyusun laporan keuangan.",

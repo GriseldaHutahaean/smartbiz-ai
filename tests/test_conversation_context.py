@@ -2,6 +2,7 @@
 import asyncio
 
 from agent_core import AgentCore
+from agent_core import _product_from_conversation_context
 from conversation_context import bounded_history, MAX_CONTEXT_CHARACTERS
 
 
@@ -61,3 +62,11 @@ def test_old_assistant_numbers_cannot_supply_evidence():
         assert "999999" not in result["answer"]
         assert not result["sources"]
     asyncio.run(run())
+
+
+def test_stock_reference_uses_only_immediately_preceding_user_product():
+    prior = [{"role": "user", "content": "Berapa harga Kopi Susu Gula Aren?"}]
+    query = "Bagaimana dengan stok produk tersebut?"
+    assert _product_from_conversation_context(prior, query) == "Kopi Susu Gula Aren"
+    assert _product_from_conversation_context([], query) is None
+    assert _product_from_conversation_context(prior + [{"role": "user", "content": "Rekap penjualan"}], query) is None

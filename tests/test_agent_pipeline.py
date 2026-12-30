@@ -210,6 +210,8 @@ def test_mcp_server_exposes_real_tools_and_rejects_invalid_arguments():
 
 
 def test_required_tool_classifier_separates_price_stock_discount_and_sop():
+    assert not _required_tools_for_query("Bagaimana prosedur menentukan harga produk?")
+    assert _required_tools_for_query("Bagaimana prosedur pencatatan dan berapa harga Kopi?") == {"get_product_price"}
     assert _required_tools_for_query("Berapa harga Kopi Susu Gula Aren?") == {
         "get_product_price"
     }
@@ -278,9 +280,13 @@ def test_sales_summary_is_formatted_from_verified_mcp_aggregates():
     assert "Matcha Latte" in answer_text
     assert evidence_ids == ["mcp:sales:1"]
     assert _numeric_claims_supported(answer_text, evidence, query="")
+    payload["average_transaction_value_idr"] += 1
+    evidence[0]["text"] = json.dumps(payload)
+    assert not _numeric_claims_supported(answer_text, evidence, query="")
 
 
 def test_sales_recommendation_routes_through_analytics_before_synthesis():
+    assert _required_tools_for_query("Which items sold most, and why?") == {"summarize_sales"}
     query = "Berikan rekomendasi bisnis berdasarkan hasil penjualan."
     evidence = [{
         "id": "mcp:sales:recommendation",
@@ -344,6 +350,12 @@ def test_sales_summary_rejects_inconsistent_period_aggregates():
         ("Berapa stok Kopi Susu Gula Aren saat ini?", "get_product_stock"),
         ("Berapa harga Kopi Susu Gula Aren setelah diskon 10%?", "calculate_product_discount"),
         ("Tampilkan ringkasan penjualan usaha saya.", "summarize_sales"),
+        ("Berikan aku ringkasan penjualan", "summarize_sales"),
+        ("Berikan aku insight penjualan yang terdata pada sistem SmartBiz AI ini", "summarize_sales"),
+        ("How are our sales doing?", "summarize_sales"),
+        ("What is the price of Kopi Susu Gula Aren?", "get_product_price"),
+        ("Check the inventory for Kopi Susu Gula Aren", "get_product_stock"),
+        ("What is the price of Kopi Susu Gula Aren after a 10% discount?", "calculate_product_discount"),
         ("Produk apa yang paling laris dari penjualan?", "summarize_sales"),
         ("Analisis penjualan satu tahun terakhir.", "summarize_sales"),
     ],
@@ -955,6 +967,9 @@ def test_agent_reports_safe_failure_after_two_transient_price_retries():
     [
         ("Harga jualnya 15000.", '{"selling_price_idr": 15000}'),
         ("Harga jualnya Rp15.000.", '{"selling_price_idr": 15000}'),
+        ("Omzet Rp. 15.000,00.", '{"revenue_idr": 15000}'),
+        ("Omzet Rp1,5 juta.", '{"revenue_idr": 1500000}'),
+        ("Ada 14 transaksi.", '{"sale_count": 14}'),
         ("Diskonnya 10%.", '{"discount_percent": 10.0}'),
         (
             "1. Harga Rp15.000\n2. Diskon 10%",
@@ -1064,6 +1079,9 @@ def test_numeric_evidence_rejects_malformed_grouping(
 
 
 def test_numeric_evidence_does_not_match_values_across_business_fields():
+    assert not _numeric_claims_supported(
+        "Omzet Rp15 juta.", [{"kind": "mcp", "text": '{"revenue_idr":15}'}], ""
+    )
     evidence = [
         {
             "kind": "mcp",

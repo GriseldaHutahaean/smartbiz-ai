@@ -14,6 +14,7 @@ import sys
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import date
+from difflib import get_close_matches
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any, AsyncIterator, Awaitable, Callable, Protocol
@@ -59,7 +60,7 @@ TRANSIENT_ERROR_CODES = {"timeout", "tool_error"}
 logger = logging.getLogger(__name__)
 
 NUMERIC_TOKEN_PATTERN = re.compile(
-    r"(?<!\w)(?:(?:Rp|IDR)\s*)?([+-]?\d+(?:[.,]\d+)*)(?!\w)",
+    r"(?<!\w)(?:(?:Rp\.?|IDR)\s*)?([+-]?\d+(?:[.,]\d+)*)(?!\w)",
     re.IGNORECASE,
 )
 
@@ -87,7 +88,9 @@ INJECTION_PATTERN = re.compile(
 RAG_REQUIRED_PATTERN = re.compile(
     r"\b(?:pedoman|panduan|prosedur|sop|kebijakan|komplain|keluhan|refund|"
     r"retur|pengembalian|menurut dokumen|berdasarkan dokumen|dokumen bisnis|"
-    r"dokumen yang tersedia|informasi utama|ringkasan dokumen|sumber dokumen)\b",
+    r"dokumen yang tersedia|informasi utama|ringkasan dokumen|sumber dokumen|"
+    r"procedures?|guidelines?|standard operating procedures?|according to the documents?|"
+    r"how (?:do i|to) (?:record|store|receive)|cara (?:mencatat|menyimpan))\b",
     re.IGNORECASE,
 )
 
@@ -748,6 +751,10 @@ class AgentCore:
         # 3. DETEKSI PERTANYAAN AMBIGU
         # ----------------------------------------------------
 
+        resolved = _resolve_short_followup(query, conversation_context)
+        if resolved is None:
+            return self._result("clarification", "Produk atau perhitungan mana yang Anda maksud?", trace, started)
+        query = resolved
         if not conversation_context and any(
             pattern.fullmatch(query)
             for pattern in AMBIGUOUS_PATTERNS
@@ -890,8 +897,34 @@ class AgentCore:
                     query,
                     list(evidence_by_id.values()),
                 )
+                dependency = _sales_dependency(query)
+                workflow = _dependent_action(query, dependency, evidence_by_id.values(), trace) if dependency else None
+                named_pair = _price_stock_subject(query)
+                if named_pair and not workflow:
+                    available = {i["citation"]["tool"]: json.loads(i["text"]) for i in evidence_by_id.values()
+                                 if i["kind"] == "mcp"}
+                    for tool in ("get_product_price", "get_product_stock"):
+                        if tool not in available and not any(s.get("tool") == tool for s in trace):
+                            product = available.get("get_product_price", {}).get("product_id", named_pair)
+                            workflow = {"action": "call_tool", "tool_name": tool, "arguments": {"product": product},
+                                        "decision_summary": "Memeriksa harga dan stok untuk produk yang sama."}
+                            break
                 sop_excerpt = _documented_steps(query, evidence_by_id.values()) if required_rag and not required_tools else None
-                if sop_excerpt:
+                if workflow and workflow["action"] == "partial":
+                    items = list(evidence_by_id.values())
+                    facts = _dependent_facts(query, items, partial=True)
+                    if not facts or not _numeric_claims_supported(facts[0], items, query):
+                        return self._result("refused", "Bukti belum cukup untuk menjawab permintaan.", trace, started)
+                    result = self._result("partial", facts[0] + "\n\n" + workflow["limitation"], trace, started)
+                    result["sources"] = [i["citation"] for i in items if i["kind"] == "mcp" and i["id"] in facts[1]]
+                    result["citations"] = [i["citation"] for i in items if i["kind"] == "rag" and i["id"] in facts[1]]
+                    return result
+                if workflow:
+                    decision = workflow
+                    if decision["action"] == "call_tool":
+                        await _emit_event(on_event, {"type": "stage", "stage": "direct_route",
+                                                     "tool": decision["tool_name"]})
+                elif sop_excerpt:
                     decision = {"action": "answer", "decision_summary": "Mengutip tahapan dari SOP yang cocok."}
                 elif force_answer:
                     decision = {
@@ -927,6 +960,7 @@ class AgentCore:
                     not required_rag
                     and len(required_tools) == 1
                     and not evidence_by_id
+                    and not used_actions
                 ):
                     tool_name = next(iter(required_tools))
                     arguments = _required_tool_arguments(tool_name, query, None,
@@ -1008,7 +1042,7 @@ class AgentCore:
                     for item in trace
                 )
                 missing_tools = required_tools - available_tools
-                context_product = _product_from_conversation_context(
+                context_product = None if dependency else _product_from_conversation_context(
                     conversation_context, query
                 )
 
@@ -1198,6 +1232,13 @@ class AgentCore:
                         search_query = query
 
                     search_query = search_query.strip()
+                    if required_tools and search_query == query:
+                        # Operational facts are checked against MCP. Search only
+                        # the explicit document clauses when they are separable.
+                        clauses = re.split(r"\s+(?:dan|serta|and)\s+(?=(?:bagaimana|how|menurut|according)\b)", query, flags=re.I)
+                        document_clauses = [part for part in clauses if RAG_REQUIRED_PATTERN.search(part)]
+                        if document_clauses:
+                            search_query = " dan ".join(document_clauses)
 
                     signature = (
                         "retrieve:"
@@ -1742,8 +1783,12 @@ class AgentCore:
                             break
 
                         tool_failure_count += 1
+                        if status == "ambiguous":
+                            names = [option["product_name"] for option in observation.get("options", [])
+                                     if isinstance(option, dict) and isinstance(option.get("product_name"), str)]
+                            return self._result("clarification", "Produk mana yang Anda maksud? " + ", ".join(names), trace, started)
 
-                        if (name in {"get_product_stock", "get_product_price", "calculate_product_discount"}
+                        if (not dependency and name in {"get_product_stock", "get_product_price", "calculate_product_discount"}
                                 and error_code == "not_found"):
                             return self._result(
                                 "clarification",
@@ -1761,7 +1806,7 @@ class AgentCore:
                         )
                         retry_count += 1
 
-                    if transient_failure and status != "ok":
+                    if transient_failure and status != "ok" and not (dependency and evidence_by_id):
                         return self._result(
                             "error",
                             (
@@ -2148,16 +2193,30 @@ class AgentCore:
                     # VALIDASI KLAIM NUMERIK
                     # ----------------------------------------
 
-                    # Check all gathered RAG and MCP evidence, not only
-                    # evidence IDs selected by the answer drafter.
+                    # A number must be supported by a source cited in this answer.
                     await _emit_event(on_event, {"type": "stage", "stage": "grounding"})
                     grounding_started = time.perf_counter()
                     numeric_grounded = _numeric_claims_supported(
                         answer_text,
-                        list(evidence_by_id.values()),
+                        selected,
                         query,
                     )
                     record_stage("grounding", grounding_started)
+                    if not numeric_grounded and deterministic_answer is None and isinstance(self.model, GeminiModel):
+                        # One correction, same sources. Never stream or accept the rejected draft.
+                        _log_step(trace, thought, {"iteration": iteration, "status": "grounding_correction",
+                                  "decision_summary": "Meminta koreksi angka berdasarkan sitasi yang sama."})
+                        repair_started = time.perf_counter()
+                        repaired = await self.model.draft_answer(
+                            query + "\nTulis ulang dari bukti saja. Salin nilai, satuan dan tanggal persis; "
+                            "jangan menambah statistik atau perkiraan.", selected)
+                        record_stage("gemini", repair_started)
+                        if (isinstance(repaired, dict) and isinstance(repaired.get("answer"), str)
+                                and repaired["answer"].strip() and isinstance(repaired.get("evidence_ids"), list)
+                                and all(isinstance(key, str) for key in repaired["evidence_ids"])
+                                and set(repaired["evidence_ids"]) == {item["id"] for item in selected}):
+                            answer_text = repaired["answer"]
+                            numeric_grounded = _numeric_claims_supported(answer_text, selected, query)
                     if not numeric_grounded:
 
                         _log_step(
@@ -2472,11 +2531,65 @@ def _purchase_units(query: str) -> int | None:
     return int(match[1]) if match else None
 
 
+_CONCEPT_WORDS = {
+    "sales": {"sales", "penjualan", "jualan", "omset", "omzet"},
+    "summary": {"performa", "performance", "perkembangan", "kinerja", "rekap", "ikhtisar",
+                "ringkasan", "summary", "overview", "insight", "insights", "gimana", "bagaimana"},
+    "catalog": {"catalogue", "catalog", "katalog", "menu", "daftar", "list", "pilihan",
+                "varian", "variasi", "tawarkan", "tersedia", "available", "carry"},
+    "product": {"produk", "product", "products", "barang", "items", "item"},
+}
+_WORD_CONCEPT = {word: concept for concept, words in _CONCEPT_WORDS.items() for word in words}
+
+
+def _catalog_sales_intent(text: str) -> set[str]:
+    """Combine topic and request concepts, independent of word order."""
+    words = re.findall(r"[a-z]+", text)
+    concepts = set()
+    for word in words:
+        concept = _WORD_CONCEPT.get(word)
+        if not concept and len(word) >= 5:
+            nearest = get_close_matches(word, _WORD_CONCEPT, n=1, cutoff=0.88)
+            if nearest:
+                concept = _WORD_CONCEPT[nearest[0]]
+        concepts.add(concept)
+    if {"summary", "sales"} <= concepts:
+        return {"summarize_sales"}
+    filtered = re.search(r"\d|\b(?:under|above|below|cheapest|mahal|murah|kurang|lebih|termurah|terlaris|tanpa|except|hanya|only|kategori|category)\b", text)
+    if not filtered and "product" in concepts and ("catalog" in concepts or re.search(r"apa (?:saja|aja)|what .*sell", text)):
+        return {"list_products"}
+    if re.fullmatch(r"(?:tampilkan |lihat |show |open )?(?:the )?(?:katalog|catalogue?|menu)[?.! ]*", text):
+        return {"list_products"}
+    return set()
+
+
 def _required_tools_for_query(query: str) -> set[str]:
     """Return MCP tools required by explicit data requests in the query."""
     lowered = query.casefold()
+    dependent = _sales_dependency(lowered)
+    if dependent:
+        return dependent
+    if _price_stock_subject(query):
+        return {"get_product_stock", "get_product_price"}
+    # A price mentioned inside a procedure is not itself a request for a
+    # current price. Keep separate operational clauses in mixed requests.
+    if RAG_REQUIRED_PATTERN.search(lowered):
+        clauses = re.split(r"\s+(?:dan|serta|and)\s+(?=(?:bagaimana|how|berapa|what|cek|check|menurut|according)\b)",
+                           lowered)
+        operational = [clause for clause in clauses if not RAG_REQUIRED_PATTERN.search(clause)]
+        if len(clauses) > 1:
+            lowered = " ".join(operational)
+        elif re.match(r"(?:bagaimana|how|jelaskan|explain|apa prosedur)\b", lowered) and not re.search(
+            r"\b(?:berapa|saat ini|current price|current stock)\b", lowered
+        ):
+            return set()
     if _purchase_units(query):
         return {"get_product_price"}
+    # Independent requests must retain both source obligations. Do not split
+    # product names or noun lists, only a conjunction introducing a new request.
+    parts = re.split(r"\s+(?:dan|lalu|and|then)\s+(?=(?:tampilkan|berapa|cek|show|check|what is|list|summari[sz]e)\b)", lowered)
+    if len(parts) > 1:
+        return set().union(*(_required_tools_for_query(part) for part in parts))
     required: set[str] = set()
 
     discount_calculation = re.search(
@@ -2490,7 +2603,7 @@ def _required_tools_for_query(query: str) -> set[str]:
     if discount_calculation:
         required.add("calculate_product_discount")
     else:
-        if re.search(r"\b(?:harga|hpp|price)\b|biaya\s+produksi", lowered):
+        if re.search(r"\b(?:harga|hpp|price)\b|biaya\s+produksi|\bhow much (?:is|does)\b", lowered):
             required.add("get_product_price")
 
     stock_terms = r"(?:stok|stock|inventory|persediaan)"
@@ -2501,14 +2614,25 @@ def _required_tools_for_query(query: str) -> set[str]:
     )
     if asks_for_stock_value:
         required.add("get_product_stock")
+    if re.search(r"\b(?:stoknya|stock level)\b|\b(?:tersedia|tersisa|left|available)\b.{0,30}\b(?:brp|berapa|porsi|unit|pieces)\b|\b(?:how many|berapa porsi|brp porsi)\b.{0,60}\b(?:tersisa|tersedia|left)\b", lowered):
+        required.add("get_product_stock")
 
     sales_analysis = re.search(
         r"\b(?:ringkasan|rekap|total|omzet|pendapatan|analisis|rata-rata|"
+        r"insights?|overview|summary|summari[sz]e|performance|kinerja|performa|"
         r"terlaris|paling laris|tertinggi|terbanyak|top|rekomendasi|saran|strategi)\b",
         lowered,
     )
     if sales_analysis and re.search(r"\b(?:penjualan|sales|produk|transaksi)\b", lowered):
         required.add("summarize_sales")
+    if re.search(r"\bhow (?:are|were) (?:my |our )?sales (?:doing|performing)\b"
+                 r"|\b(?:what|which products?|which items?) sold (?:best|most)\b", lowered):
+        required.add("summarize_sales")
+    if re.search(r"\b(?:check|show) (?:the )?(?:stock|inventory)\b", lowered):
+        required.add("get_product_stock")
+    if re.search(r"\b(?:discount|diskon|potongan)\b", lowered) and _discount_percent_from_query(query) is not None:
+        required.discard("get_product_price")
+        required.add("calculate_product_discount")
 
     if re.search(
         r"\b(?:detail|status|cek|periksa)\s+transaksi\b"
@@ -2517,13 +2641,21 @@ def _required_tools_for_query(query: str) -> set[str]:
     ):
         required.add("get_sale_transaction")
 
+    if not required and not RAG_REQUIRED_PATTERN.search(lowered):
+        required.update(_catalog_sales_intent(lowered))
     return required
 
 
 def _extract_product_from_query(query: str) -> str:
     """Extract a product phrase while removing request and discount wording."""
+    if re.search(r"(?:diskon|discount|potongan).+?\bharga\s+", query, re.I):
+        query = re.split(r"\bharga\s+", query, flags=re.I)[-1]
+    query = re.sub(r"\s+(?:masih\s+)?(?:tersedia|tersisa)\s+(?:brp|berapa).*|\s+(?:dong|yah|ya|please)[?.!]*$", "", query, flags=re.I)
+    query = re.sub(r"^(?:how many (?:units|portions|pieces) of|(?:brp|berapa) (?:unit|porsi))\s+", "", query, flags=re.I)
+    query = re.sub(r"\s+(?:(?:are|is|yang|masih)\s+)?(?:left|available|tersisa|tersedia)[?.!]*$", "", query, flags=re.I)
     candidate = re.sub(
-        r"\s+(?:setelah|dengan)\s+(?:diskon|discount|promo|potongan)\b.*$",
+        r"\s+(?:(?:jika|kalau|bila|sesudah|setelah|dengan|pakai|kena|dapat|after|with)\s+)?"
+        r"(?:(?:a |the )?\d+(?:[.,]\d+)?\s*%\s*)?(?:diskon|discount|promo|potongan)\b.*$",
         "",
         query.strip(),
         flags=re.IGNORECASE,
@@ -2535,19 +2667,24 @@ def _extract_product_from_query(query: str) -> str:
         flags=re.IGNORECASE,
     )
     candidate = re.sub(
-        r"^(?:berapa|cek|periksa|tampilkan|hitungkan|hitung|tolong)\b[\s,:-]*",
+        r"^(?:how much (?:is|does)\s+)(?:the\s+)?|\s+cost[?.!]*$",
+        "", candidate, flags=re.IGNORECASE,
+    )
+    candidate = re.sub(
+        r"^(?:what(?: is|'s) (?:the )?|(?:check|show) (?:the )?|"
+        r"(?:berapa|cek|periksa|tampilkan|hitungkan|hitung|tolong)\b[\s,:-]*)",
         "",
         candidate,
         flags=re.IGNORECASE,
     )
     candidate = re.sub(
-        r"^(?:(?:harga|price|hpp|stok|stock|persediaan|produk)\b[\s,:-]*)+",
+        r"^(?:(?:harga|price|hpp|stok|stock|inventory|persediaan|produk)\b[\s,:-]*)+",
         "",
         candidate,
         flags=re.IGNORECASE,
     )
     candidate = re.sub(
-        r"^(?:(?:dari|untuk|pada|produk)\b[\s,:-]*)+",
+        r"^(?:(?:dari|untuk|pada|produk|of|for)\b[\s,:-]*)+",
         "",
         candidate,
         flags=re.IGNORECASE,
@@ -2570,8 +2707,155 @@ def _extract_product_from_query(query: str) -> str:
     return candidate
 
 
+def _price_stock_subject(query):
+    match = re.fullmatch(r"(?:berapa|cek|tampilkan|show|check|what are)?\s*(?:the\s+)?"
+                         r"(?:harga\s+(?:dan|serta|&)\s+stok|stok\s+(?:dan|serta|&)\s+harga|"
+                         r"price\s+and\s+stock|stock\s+and\s+price)\s+(?:(?:of|for|produk)\s+)?(.+?)[?.!]*", query, re.I)
+    return match[1] if match else None
+
+
+def _resolve_short_followup(query, history):
+    """Use history for identity and intent only, never for the price or stock."""
+    number = re.fullmatch(r"\s*(?:kalau|jika|what about)\s+(?:diskon\s+)?(\d+(?:[.,]\d+)?)\s*(%|persen)?\s*[?.!]*", query, re.I)
+    stock = re.fullmatch(r"(?:berapa\s+)?stok(?:nya|\s+(?:produk|barang)\s+(?:tersebut|tadi|itu))(?:\s+(?:berapa|brp))?[?.!]*", query, re.I)
+    same = re.fullmatch(r"kalau produk yang tadi[?.!]*", query, re.I)
+    if not (number or stock or same) or not history:
+        return query if not (number or same) else None
+    for turn in reversed(history):
+        if turn.get("role") != "assistant":
+            continue
+        message = turn["content"]
+        pattern = r"(?:^|\n)(?:Harga|Stok) ([^\n<>:]{1,90}?) (setelah diskon|adalah|saat ini)\b"
+        hit = re.search(pattern, message, re.I)
+        if not hit:
+            return query if stock else None
+        if same:
+            if hit[2].lower() == "saat ini":
+                return f"Berapa stok {hit[1]} saat ini?"
+            if hit[2].lower() == "adalah":
+                return f"Berapa harga {hit[1]}?"
+            return None  # a new discount amount is not specified
+        if number and not number[2] and hit[2].lower() != "setelah diskon":
+            return None
+        return (f"Berapa stok {hit[1]} saat ini?" if stock else
+                f"Berapa harga {hit[1]} setelah diskon {number[1]}%?")
+    return query
+
+
+def _sales_dependency(query):
+    top = re.search(r"terlaris|paling laris|best.sell(?:ing|er)|sold (?:most|best)", query, re.I)
+    priority = re.search(r"restock|replenish|isi ulang", query, re.I)
+    stock = re.search(r"stok|stock|inventory|persediaan", query, re.I)
+    if not (top or (priority and re.search(r"jual|sales", query, re.I))):
+        return set()
+    tools = {"summarize_sales"}
+    if stock or priority:
+        tools.add("get_product_stock")
+    if re.search(r"diskon|discount|potongan", query, re.I):
+        tools.add("calculate_product_discount")
+    elif re.search(r"harga|price", query, re.I):
+        tools.add("get_product_price")
+    return tools if len(tools) > 1 else set()
+
+
+def _restock_priority(query):
+    return bool(re.search(r"restock|replenish|isi ulang", query, re.I)
+                and not re.search(r"terlaris|paling laris|best.sell|sold (?:most|best)", query, re.I))
+
+
+def _sales_target(query, sales):
+    candidate = sales.get("restock_candidate") if _restock_priority(query) else None
+    return candidate or sales.get("top_product_by_units") or {}
+
+
+def _dependent_action(query, required, evidence, trace):
+    """Plan the next step from observed product identity, never from a guessed name."""
+    by_tool = {item["citation"]["tool"]: json.loads(item["text"])
+               for item in evidence if item["kind"] == "mcp"}
+    target = _sales_target(query, by_tool.get("summarize_sales", {}))
+    if any(data.get("product_id") != target.get("product_id") for tool, data in by_tool.items()
+           if tool in required - {"summarize_sales"}):
+        return {"action": "partial", "limitation": "Identitas produk pada hasil lanjutan tidak cocok."}
+    for tool in ("summarize_sales", "get_product_stock", "get_product_price", "calculate_product_discount"):
+        if tool not in required or tool in by_tool:
+            continue
+        if any(step.get("tool") == tool for step in trace) or (tool != "summarize_sales" and not target.get("product_id")):
+            return {"action": "partial", "limitation": f"Data lanjutan dari {tool} belum dapat diverifikasi."}
+        args = {} if tool == "summarize_sales" else {"product": target["product_id"]}
+        if tool == "calculate_product_discount" and _discount_percent_from_query(query) is None:
+            return {"action": "partial", "limitation": "Persentase diskon diperlukan untuk menghitung harga akhir."}
+        return {"action": "call_tool", "tool_name": tool, "arguments": args,
+                "decision_summary": f"Memeriksa {tool} berdasarkan sumber yang diperlukan."}
+    if RAG_REQUIRED_PATTERN.search(query) and not any(i["kind"] == "rag" for i in evidence):
+        if any(s.get("action") == "retrieve" for s in trace):
+            return {"action": "partial", "limitation": "Pedoman yang diminta belum ditemukan; rekomendasi SOP belum terverifikasi."}
+        search = "SOP pengadaan barang dan atau jasa BUMDes" if re.search(r"pengadaan|procurement", query, re.I) else query
+        return {"action": "retrieve", "retrieval_query": search,
+                "decision_summary": "Menelusuri pedoman yang diminta untuk melengkapi fakta MCP."}
+    return {"action": "answer", "decision_summary": "Menggabungkan hasil penjualan, data produk, dan pedoman yang tersedia."}
+
+
+def _dependent_facts(query, evidence, partial=False):
+    required = _sales_dependency(query)
+    by_tool = {item["citation"]["tool"]: item for item in evidence if item["kind"] == "mcp"}
+    if "summarize_sales" not in by_tool or (not partial and required - by_tool.keys()):
+        return None
+    sale = by_tool["summarize_sales"]
+    sales = json.loads(sale["text"])
+    target = _sales_target(query, sales)
+    ids = [sale["id"]]
+    if not target.get("product_id"):
+        return ("Tidak ada produk dengan volume penjualan terverifikasi pada periode ini.", ids)
+    name = target["product_name"]
+    label = "Prioritas berdasarkan volume di antara produk pada atau di bawah ambang stok" if (
+        _restock_priority(query) and sales.get("restock_candidate")) else "Produk terlaris berdasarkan volume"
+    facts = [f"{label}: {name} ({target['quantity_sold']} unit terjual)."]
+    for tool in ("get_product_stock", "get_product_price", "calculate_product_discount"):
+        if tool not in by_tool:
+            continue
+        item = by_tool[tool]
+        payload = json.loads(item["text"])
+        if payload.get("product_id") != target["product_id"]:
+            if partial:
+                continue
+            return None
+        ids.append(item["id"])
+        if tool == "get_product_stock":
+            stock, threshold = payload["current_stock"], payload["stock_threshold"]
+            facts.append(f"Stok {name}: {stock} unit. Ambang minimum: {threshold} unit.")
+            if re.search(r"rekomendasi|restock|pengadaan|recommend|procurement", query, re.I):
+                if _restock_priority(query) and not sales.get("restock_candidate"):
+                    facts.append("Tidak ditemukan produk dengan penjualan positif pada atau di bawah ambang.")
+                advice = "Periksa kebutuhan pemesanan karena stok mencapai ambang minimum." if stock <= threshold else "Pantau stok; volume penjualan saja bukan alasan untuk memesan ulang."
+                facts.append("Rekomendasi: " + advice + " Jumlah dan waktu pemesanan belum pasti tanpa lead time pemasok.")
+        elif tool == "get_product_price":
+            facts.append(f"Harga {name}: {format_currency_idr(payload['selling_price_idr'])}.")
+        else:
+            discount = _discount_answer_from_evidence(query, [item])
+            if not discount or not discount[1]:
+                return None
+            facts.append(discount[0])
+    if RAG_REQUIRED_PATTERN.search(query):
+        rag = [i for i in evidence if i["kind"] == "rag"]
+        if rag:
+            steps = _documented_steps("pengadaan", rag) if re.search(r"pengadaan|procurement", query, re.I) else None
+            if not steps:
+                for item in rag:
+                    instruction = re.search(r"\bUnit pemohon\s+[^.]{20,350}\.", item["text"], re.I)
+                    if instruction and "pengadaan" in instruction[0].casefold():
+                        steps = ("Jika pembelian diperlukan, ikuti SOP pengadaan: “" + instruction[0] + "”", [item["id"]])
+                        break
+            if not steps:
+                return None
+            facts.append(steps[0])
+            ids.extend(steps[1])
+        elif not partial:
+            return None
+    return "\n\n".join(facts), list(dict.fromkeys(ids))
+
+
 def _discount_percent_from_query(query: str) -> Decimal | None:
-    match = re.search(r"(?<!\w)(\d+(?:[.,]\d+)?)\s*%", query)
+    match = re.search(r"(?<!\w)(\d+(?:[.,]\d+)?)\s*(?:%|persen\b|percent\b)", query, re.I)
     if not match:
         return None
     try:
@@ -2584,8 +2868,17 @@ def _product_from_conversation_context(
     conversation_context: list[dict[str, str]],
     query: str,
 ) -> str | None:
-    """Resolve a discount follow-up's product from the latest explicit turn."""
+    """Resolve an operational follow-up using user turns in this session only."""
+    if re.search(r"\b(?:(?:stok|harga)(?:\s+(?:produk|barang))?\s+(?:tersebut|itu|tadi)|"
+                 r"(?:stock|price) (?:of|for) (?:that|the same) (?:product|item))\b", query, re.I):
+        previous = next((turn["content"] for turn in reversed(conversation_context)
+                         if turn.get("role") == "user"), "")
+        if _required_tools_for_query(previous) in ({"get_product_price"}, {"get_product_stock"}):
+            return _extract_product_from_query(previous) or None
+        return None
     if not re.match(r"\s*(?:kalau|jika|bila)\b", query, re.IGNORECASE):
+        return None
+    if re.search(r"\bharga\s+(?!akhir|setelah|produk tersebut)\w+", query, re.I) and not re.search(r"harganya", query, re.I):
         return None
     if not _purchase_units(query) and _discount_percent_from_query(query) is None:
         return None
@@ -2627,7 +2920,7 @@ def _required_tool_arguments(
             if isinstance(supplied_product, str)
             else ""
         )
-        if product_fallback and tool_name == "calculate_product_discount":
+        if product_fallback:
             product = product_fallback
         if not product:
             product = _extract_product_from_query(query)
@@ -2656,13 +2949,14 @@ def _required_tool_arguments(
     if tool_name == "summarize_sales":
         # Only explicit user-supplied dates may bound analytics; never use a
         # model-inferred range that can hide the dataset's actual coverage.
+        extra = {"assess_restock": True} if _restock_priority(query) else {}
         explicit_dates = re.findall(r"\b20\d{2}-\d{2}-\d{2}\b", query)
         if len(explicit_dates) >= 2:
-            return {"from_date": explicit_dates[0], "to_date": explicit_dates[1]}
+            return {**extra, "from_date": explicit_dates[0], "to_date": explicit_dates[1]}
         explicit_year = re.search(r"\b(20\d{2})\b", query)
         if explicit_year:
-            return {"from_date": f"{explicit_year.group(1)}-01-01", "to_date": f"{explicit_year.group(1)}-12-31"}
-        return {}
+            return {**extra, "from_date": f"{explicit_year.group(1)}-01-01", "to_date": f"{explicit_year.group(1)}-12-31"}
+        return extra
 
     return arguments
 
@@ -2729,18 +3023,27 @@ def _deterministic_mcp_answer(
     evidence: list[dict[str, Any]],
 ) -> tuple[str, list[str]] | None:
     """Format a single-tool answer only from the verified MCP payload."""
-    discount = _discount_answer_from_evidence(query, evidence)
-    if discount is not None:
-        return discount
-
+    if _sales_dependency(query):
+        return _dependent_facts(query, evidence)
+    if _price_stock_subject(query):
+        items = {i["citation"]["tool"]: i for i in evidence if i["kind"] == "mcp"}
+        if not {"get_product_stock", "get_product_price"} <= items.keys():
+            return None
+        stock, price = (json.loads(items[key]["text"]) for key in ("get_product_stock", "get_product_price"))
+        if stock.get("product_id") != price.get("product_id"):
+            return None
+        return (f"Harga {price['product_name']}: {format_currency_idr(price['selling_price_idr'])}. "
+                f"Stok saat ini: {stock['current_stock']} unit.", [i["id"] for i in items.values()])
     required = _required_tools_for_query(query)
     if len(required) != 1 or RAG_REQUIRED_PATTERN.search(query):
         return None
     # Recommendations require synthesis grounded in the actual aggregate, not
     # merely returning the deterministic summary as if it were advice.
-    if re.search(r"\b(?:rekomendasi|saran|strategi)\b", query, re.IGNORECASE):
+    if re.search(r"\b(?:rekomendasi|saran|strategi|recommend\w*|advice|strategy|compare|bandingkan|why|mengapa)\b", query, re.IGNORECASE):
         return None
     tool_name = next(iter(required))
+    if tool_name == "calculate_product_discount":
+        return _discount_answer_from_evidence(query, evidence)
     item = next(
         (
             candidate for candidate in evidence
@@ -2762,6 +3065,16 @@ def _deterministic_mcp_answer(
     if not evidence_id:
         return None
     product = str(payload.get("product_name") or "Produk")
+
+    if tool_name == "list_products":
+        rows = payload.get("products")
+        if not isinstance(rows, list) or len(rows) != payload.get("count"):
+            return None
+        if any(not isinstance(row, dict) or not isinstance(row.get("product_id"), str)
+               or not isinstance(row.get("product_name"), str) for row in rows):
+            return None
+        lines = [f"- {row['product_id']} — {row['product_name']}" for row in rows]
+        return "\n".join([f"Jumlah produk: {len(rows)} produk.", *lines]), [evidence_id]
 
     if tool_name == "get_product_price":
         price = payload.get("selling_price_idr")
@@ -2990,13 +3303,15 @@ def _numeric_claims_supported(
             return "identifier"
         if re.search(r"\b(?:percent(?:age)?|persen|discount_percent)\b|%", lowered):
             return "percentage"
+        if re.search(r"\b(?:idr|rupiah|revenue|omzet|pendapatan|nilai transaksi|transaction value)\b", lowered):
+            return "currency"
         if re.search(
-            r"\b(?:stok|stock|inventory|persediaan|quantity|qty|units?|baris|count|hari|days?)\b",
+            r"\b(?:stok|stock|inventory|persediaan|quantity|qty|units?|baris|count|hari|days?|transaksi|transactions?)\b",
             lowered,
         ):
             return "quantity"
         if re.search(
-            r"\b(?:rp|idr|rupiah|harga|price|hpp|cost|revenue|amount|total|subtotal)\b",
+            r"\b(?:rp|idr|rupiah|harga|price|hpp|cost|revenue|amount|total|subtotal|omzet|pendapatan)\b",
             lowered,
         ) or re.search(r"\brp(?=\s*[+-]?\d)", lowered):
             return "currency"
@@ -3035,12 +3350,19 @@ def _numeric_claims_supported(
             category = (
                 "currency"
                 if re.match(r"\s*(?:Rp\.?|IDR)\s*", match.group(0), re.IGNORECASE)
+                else "quantity" if re.match(r"\s*(?:unit|units|produk|products|transaksi|penjualan|baris|porsi|portions?|pcs)\b", after)
                 else semantic_category(context)
             )
+            value = parse_number(raw_number, category)
+            scale = re.match(r"\s*(ribu|juta|miliar|thousand|million|billion)\b", after)
+            if value is not None and scale:
+                multipliers = {"ribu": 1000, "thousand": 1000, "juta": 10**6,
+                               "million": 10**6, "miliar": 10**9, "billion": 10**9}
+                value *= multipliers[scale[1]]
             claims.append(
                 (
                     raw_number,
-                    parse_number(raw_number, category),
+                    value,
                     category,
                 )
             )
@@ -3058,7 +3380,9 @@ def _numeric_claims_supported(
         def collect(value: Any, field_context: str = "") -> None:
             if isinstance(value, dict):
                 for key, child in value.items():
-                    collect(child, f"{field_context} {key}")
+                    if key in {"source", "status", "calculation"} and not isinstance(child, dict):
+                        continue
+                    collect(child, key)
             elif isinstance(value, list):
                 for child in value:
                     collect(child, field_context)
@@ -3086,9 +3410,34 @@ def _numeric_claims_supported(
     )
     answer_numbers = numeric_claims(answer_text)
     evidence_numbers: list[tuple[str, Decimal | None, str | None]] = []
+    iso_dates = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
+    supported_dates: set[str] = set()
     for item in evidence:
         evidence_text = str(item.get("text", ""))
+        supported_dates.update(iso_dates.findall(evidence_text))
         if item.get("kind") == "mcp":
+            if (item.get("citation") or {}).get("tool") == "get_product_stock":
+                payload = json.loads(evidence_text)
+                name = re.escape(str(payload.get("product_name", "")))
+                # A sales volume from another cited tool is not proof of current stock.
+                for label, field in ((rf"stok\s+{name}(?:\s+saat ini)?", "current_stock"),
+                                     (r"ambang (?:stok )?minimum", "stock_threshold")):
+                    for amount in re.findall(rf"\b{label}\s*(?::|adalah)?\s*([\d.,]+)\s+(?:unit|porsi)\b",
+                                             answer_text, re.I):
+                        if parse_number(amount, "quantity") != payload.get(field):
+                            return False
+            if (item.get("citation") or {}).get("tool") == "summarize_sales":
+                try:
+                    sales = json.loads(evidence_text)
+                    count, revenue, average = (sales[key] for key in
+                        ("sale_count", "revenue_idr", "average_transaction_value_idr"))
+                    if any(type(value) is not int or value < 0 for value in (count, revenue, average)):
+                        return False
+                    expected = (Decimal(revenue) / count).quantize(Decimal(1), rounding=ROUND_HALF_UP) if count else 0
+                    if expected != average or (not count and revenue):
+                        return False
+                except (ValueError, TypeError, KeyError, ArithmeticError):
+                    return False
             evidence_numbers.extend(mcp_numeric_claims(evidence_text))
         else:
             evidence_numbers.extend(numeric_claims(evidence_text))
@@ -3128,7 +3477,10 @@ def _numeric_claims_supported(
             [claim[0] for claim in unsupported],
         )
 
-    return not unsupported
+    product_ids = re.compile(r"\bP\d{3,}\b", re.I)
+    cited_ids = {code.upper() for item in evidence for code in product_ids.findall(str(item.get("text", "")))}
+    return (not unsupported and set(iso_dates.findall(answer_text)) <= supported_dates
+            and all(code.upper() in cited_ids for code in product_ids.findall(answer_text)))
 
 
 def _clarification_for(query: str) -> str:

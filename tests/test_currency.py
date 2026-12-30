@@ -31,3 +31,7 @@ def test_currency_presentation_normalizes_money_without_formatting_stock_or_perc
 def test_currency_formatter_rejects_non_finite_values():
     with pytest.raises(ValueError, match="terbatas"):
         format_currency_idr(float("inf"))
+
+
+def test_display_preserves_fractional_millions():
+    assert format_currency_in_text("Omzet Rp1,5 juta.") == "Omzet Rp1,5 juta."

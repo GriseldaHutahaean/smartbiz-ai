@@ -21,6 +21,6 @@ def test_script_entrypoint_load_callback_does_not_rebuild_blocks():
         state = SessionState(demo)
         response = asyncio.run(demo.process_api(load_id, [None], state=state,
                                                session_hash="entrypoint-smoke"))
-        assert len(response["data"]) == 12
+        assert len(response["data"]) == len(demo.smartbiz_components["workspace_outputs"])
         assert state[workspace._id]["session_id"]
         assert sys.modules["app"].demo is demo

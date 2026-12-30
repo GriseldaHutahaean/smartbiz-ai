@@ -13,27 +13,33 @@ _INTENTS = {
         "dokumen bisnis", "informasi utama", "informasi dalam dokumen",
         "dokumen yang tersedia", "dokumen bisnis yang tersedia",
         "ringkasan dokumen", "sumber dokumen",
+        "document overview", "business documents",
     },
     "accounting": {
         "pencatatan", "mencatat", "membukukan", "pembukuan", "transaksi",
         "keuangan", "pemasukan", "pengeluaran", "jurnal", "buku besar",
+        "bookkeeping", "business records", "record a sale", "cash sales", "ledger",
     },
     "inventory": {
         "stok", "persediaan", "inventaris", "stock opname", "kartu stok",
         "pengendalian barang",
+        "inventory", "stock control",
     },
     "procurement": {
         "pengadaan", "vendor", "pemasok", "penyedia", "seleksi", "evaluasi vendor",
+        "procurement", "supplier",
     },
     "costing": {
         "hpp", "harga pokok", "biaya produksi", "ongkos produksi",
         "ongkos pembuatan", "biaya pembuatan", "harga jual",
         "harga produk", "menentukan harga", "margin", "biaya bahan",
         "biaya per unit",
+        "production cost", "cost of goods", "selling price",
     },
     "storage": {
         "bahan baku", "bahan produksi", "penyimpanan", "menyimpan",
         "menyimpannya", "menerima", "penerimaan barang", "penerimaan bahan",
+        "raw materials", "storage", "receiving goods",
     },
 }
 

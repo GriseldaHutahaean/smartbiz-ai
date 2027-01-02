@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from business_rules import MAX_DISCOUNT_PERCENT
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -21,7 +22,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "smartbiz_json"
 REQUEST_TIMEOUT_SECONDS = 2.0
 MAX_DATE_RANGE_DAYS = 366
 TOOL_ARGUMENTS = {
-    "get_product_stock": ({"product"}, {"product"}),
+    "get_product_stock": ({"product"}, {"product", "include_sales"}),
     "get_product_price": ({"product"}, {"product"}),
     "calculate_product_discount": (
         {"product", "discount_percent"},
@@ -60,7 +61,7 @@ class StrictFastMCP(FastMCP):
             if (
                 isinstance(discount, bool)
                 or not isinstance(discount, (int, float))
-                or not 0 <= discount <= 80
+                or not 0 <= discount <= MAX_DISCOUNT_PERCENT
             ):
                 return _error(
                     "invalid_argument",
@@ -80,6 +81,8 @@ class StrictFastMCP(FastMCP):
             return _error("invalid_argument", "Tanggal harus berupa string ISO atau null.")
         if "assess_restock" in arguments and type(arguments["assess_restock"]) is not bool:
             return _error("invalid_argument", "assess_restock harus boolean.")
+        if "include_sales" in arguments and type(arguments["include_sales"]) is not bool:
+            return _error("invalid_argument", "include_sales harus boolean.")
         return await super().call_tool(name, arguments)
 
 
@@ -259,7 +262,7 @@ def _find_product(query: str) -> dict[str, Any]:
 
 
 @server.tool()
-def get_product_stock(product: str) -> dict[str, Any]:
+def get_product_stock(product: str, include_sales: bool = False) -> dict[str, Any]:
     """Check current product stock and its configured low-stock threshold."""
     query = _validate_product_query(product)
     if isinstance(query, dict):
@@ -267,6 +270,12 @@ def get_product_stock(product: str) -> dict[str, Any]:
     row = _find_product(query)
     if row.get("status") in {"error", "ambiguous"}:
         return row
+    sales = {}
+    if include_sales:
+        with _database_lock:
+            volume = _DATABASE.execute("SELECT COALESCE(SUM(quantity_sold), 0) FROM sales WHERE product_id = ?",
+                                       (row["product_id"],)).fetchone()[0]
+        sales = {"quantity_sold": volume, "source": "data/smartbiz_json/products.json + inventory_history.json + sales.json"}
     return {
         "status": "ok",
         "source": "data/smartbiz_json/products.json + inventory_history.json",
@@ -275,6 +284,7 @@ def get_product_stock(product: str) -> dict[str, Any]:
         "current_stock": row["current_stock"],
         "stock_threshold": row["stock_threshold"],
         "low_stock": row["current_stock"] <= row["stock_threshold"],
+        **sales,
     }
 
 
@@ -307,7 +317,7 @@ def calculate_product_discount(product: str, discount_percent: float) -> dict[st
     if (
         isinstance(discount_percent, bool)
         or not isinstance(discount_percent, (int, float))
-        or not 0 <= discount_percent <= 80
+        or not 0 <= discount_percent <= MAX_DISCOUNT_PERCENT
         or not math.isfinite(discount_percent)
     ):
         return _error("invalid_argument", "discount_percent harus 0 sampai 80.")

@@ -1,6 +1,6 @@
 # Checklist kepatuhan rubrik Milestone 4
 
-Status di bawah mencerminkan implementasi dan hasil test lokal; baca angka eksperimen aktual pada `results/`. Gemini memerlukan konfigurasi API key dan belum dinilai dengan panggilan live.
+Status di bawah mencerminkan implementasi dan hasil test lokal/live; lihat `T04_REVISION_REPORT.md` dan artefak `results/revision_after/` untuk angka aktual. Gemini live telah dicoba dengan kredensial environment dan model yang tersedia; sejumlah skenario masih terblokir oleh kegagalan API.
 
 ## MCP Server — bobot rubrik 40%
 
@@ -20,7 +20,8 @@ Status di bawah mencerminkan implementasi dan hasil test lokal; baca angka ekspe
 - [x] Batas maximum iteration diuji terpisah dari pencegahan duplikasi.
 - [x] UI dan CLI menyajikan decision summary, tool call, observation, status, retry dan latency tanpa private chain-of-thought.
 - [x] Evaluasi test menjalankan planner deterministik hanya sebagai test double, tetapi MCP/RAG tetap layanan dan data aktual.
-- [ ] Gemini live decision dan kualitas prompt belum diverifikasi tanpa `GEMINI_API_KEY`.
+- [x] Gemini live decision diuji pada skenario historis; hanya kasus dengan status PASS yang dihitung berhasil.
+- [ ] Sebagian skenario Gemini live terblokir oleh error/timeout API sehingga kualitas end-to-end belum terverifikasi untuk seluruh rangkaian.
 
 ## Grounded Generation & Hallucination Mitigation — bobot rubrik 30%
 

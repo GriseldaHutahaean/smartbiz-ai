@@ -279,10 +279,10 @@ Implementasi ini mempertahankan koleksi Chroma M3 `smartbiz_knowledge_base` (1.0
 
 1. Salin `.env.example` menjadi `.env`, lalu isi `GEMINI_API_KEY` dari konfigurasi Google AI Studio Anda. Jangan commit `.env`.
 2. Siapkan dependency: `uv sync`.
-3. Jalankan chat UI tambahan: `uv run streamlit run app.py`.
+3. Jalankan antarmuka web Gradio: `python app.py` (setelah aktivasi `.venv`) atau `uv run python app.py`, lalu buka `http://127.0.0.1:7860`.
 4. Atau jalankan CLI: `uv run python agent_core.py`. Agent memulai `mcp_server.py` sebagai proses MCP stdio; jangan menjalankan server dengan transport berbeda untuk alur ini.
 
-Agent memakai Gemini 2.5 Flash untuk memilih retrieval, tool MCP, klarifikasi, penolakan, atau jawaban. Tool MCP hanya membaca data SmartBiz aktual. Jika API key tidak tersedia, agent menampilkan error konfigurasi dan tidak mengganti jawaban dengan mock.
+Agent memakai model Gemini yang diatur melalui `SMARTBIZ_GEMINI_MODEL` (default `gemini-3.5-flash-lite`) untuk memilih retrieval, tool MCP, klarifikasi, penolakan, atau jawaban. Nama model dapat diubah pada `.env` sesuai akses akun. Uji API aktual di lingkungan revisi mengembalikan 404 untuk `gemini-2.5-flash` ("no longer available to new users") dan berhasil dengan model default; lihat `T04_REVISION_REPORT.md`. Tool MCP hanya membaca data SmartBiz aktual. Jika API key tidak tersedia, agent menampilkan error konfigurasi dan tidak mengganti jawaban dengan mock.
 
 `RAG_SIMILARITY_THRESHOLD` dan `RAG_TOP_K` dapat dioverride melalui environment. Evaluasi lokal memilih nilai awal 0.50 dan Top-K 10 pada skor gabungan yang dijelaskan di laporan; 3/5 kueri ambigu tetap melewati threshold tersebut, sehingga guard klarifikasi juga diterapkan sebelum retrieval. Gunakan hasil `results/rag_evaluation.json` untuk melihat trade-off aktual. `RAGPipeline` menyertakan sitasi berdasarkan metadata hasil retrieval; koleksi saat ini tidak memuat nomor halaman, sehingga UI menampilkan sumber dan chunk ID serta section hanya jika ditemukan di chunk.
 
@@ -303,6 +303,23 @@ Evaluator RAG memakai 25 kueri ground-truth pada `data/rag_evaluation_queries.js
 - `docs/GrupG09-Tugas04.pdf` (dibangun dari laporan teknis setelah benchmark)
 
 Evaluator agent memakai planner deterministik **hanya sebagai test double**, tanpa panggilan Gemini; retrieval Chroma dan semua MCP sukses tetap melalui knowledge base dan proses MCP stdio aktual. Detail metode, konfigurasi, metrik, batasan, arsitektur, dan checklist rubrik tersedia di `docs/milestone4_technical_report.md`, `docs/agent_architecture.md`, dan `docs/rubric_compliance.md`.
+
+### Uji persyaratan Milestone 4 dan transkrip Gemini
+
+Setiap test pada `tests/test_milestone4_requirements.py` dipetakan ke deliverable atau komponen rubrik modul (ReAct 30%, MCP 40%, Grounded Generation 30%, transkrip uji). Server MCP yang diuji adalah server FastMCP asli lewat protokol stdio; hanya model bahasa dan RAG yang diganti test double agar tes tidak memakai kuota API.
+
+```powershell
+# 1. Uji persyaratan modul (server MCP asli, tanpa kuota Gemini)
+uv run pytest tests/test_milestone4_requirements.py -v
+
+# 2. Transkrip uji coba dengan Gemini 2.5 Flash ASLI (butuh GEMINI_API_KEY di .env)
+uv run python scripts/run_transcript.py
+
+# 3. Bangun ulang PDF laporan (otomatis melampirkan docs/transkrip_uji_coba.md bila ada)
+uv run python scripts/generate_report_pdf.py
+```
+
+`scripts/run_transcript.py` menulis `docs/transkrip_uji_coba.md` (jejak Thought, Action, Observation per langkah) dan `results/transcript_gemini.json`. Skrip menolak berjalan tanpa `GEMINI_API_KEY` sehingga transkrip tidak pernah berasal dari model tiruan.
 
 ## Contoh Use Case
 

@@ -16,6 +16,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "docs" / "milestone4_technical_report.md"
+TRANSCRIPT = ROOT / "docs" / "transkrip_uji_coba.md"
 CHART = ROOT / "results" / "rag_threshold_topk.png"
 OUTPUT = ROOT / "docs" / "GrupG09-Tugas04.pdf"
 
@@ -120,7 +121,13 @@ def main() -> int:
             "Subject": "Laporan teknis RAG, Gemini, MCP, agent dan evaluasi",
         },
     ) as pdf:
-        pages = _render_report(pdf, SOURCE.read_text(encoding="utf-8").splitlines())
+        report_lines = SOURCE.read_text(encoding="utf-8").splitlines()
+        if TRANSCRIPT.is_file():
+            # Deliverable 4: transkrip uji coba (Thought-Action-Observation) ikut dilampirkan.
+            report_lines += ["", "---", ""] + TRANSCRIPT.read_text(encoding="utf-8").splitlines()
+        else:
+            print(f"Peringatan: {TRANSCRIPT.name} belum ada; jalankan scripts/run_transcript.py.")
+        pages = _render_report(pdf, report_lines)
         figure = plt.figure(figsize=(11.69, 8.27), facecolor="white")
         figure.text(
             0.08,

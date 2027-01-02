@@ -1,0 +1,27 @@
+{
+  "title": "Frozen independent domain-policy evaluation set",
+  "created_for": "Post-calibration evaluation only; do not tune policy from these outcomes.",
+  "similarity_threshold": 0.5,
+  "queries": [
+    {"id": "ind-pos-01", "binary_label": "positive", "query": "Bagaimana menyusun laporan arus kas dari seluruh penerimaan dan pengeluaran usaha?"},
+    {"id": "ind-pos-02", "binary_label": "positive", "query": "Cara mengecek kecocokan jumlah fisik barang dengan kartu persediaan."},
+    {"id": "ind-pos-03", "binary_label": "positive", "query": "Dokumen apa yang dicatat saat pembelian bahan baku dari pemasok?"},
+    {"id": "ind-pos-04", "binary_label": "positive", "query": "Tahapan penilaian vendor sebelum kontrak pengadaan usaha."},
+    {"id": "ind-pos-05", "binary_label": "positive", "query": "Cara menetapkan harga eceran produk dari HPP serta target margin laba."},
+    {"id": "ind-pos-06", "binary_label": "positive", "query": "Bagaimana menyimpan bahan mentah agar tidak rusak selama berada di gudang?"},
+    {"id": "ind-pos-07", "binary_label": "positive", "query": "Apa yang perlu dilakukan saat stok minimum barang dagangan tercapai?"},
+    {"id": "ind-pos-08", "binary_label": "positive", "query": "Cara menutup buku bulanan dan merekap saldo kas suatu usaha."},
+    {"id": "ind-pos-09", "binary_label": "positive", "query": "Cara mencatat retur dari pelanggan ke dalam pembukuan penjualan."},
+    {"id": "ind-pos-10", "binary_label": "positive", "query": "Bagaimana menghitung biaya per unit dari seluruh komponen produksi?"},
+    {"id": "ind-ood-01", "binary_label": "negative", "query": "Berapa tarif pajak pertambahan nilai untuk toko online?"},
+    {"id": "ind-ood-02", "binary_label": "negative", "query": "Bagaimana mengurus nomor induk berusaha melalui OSS?"},
+    {"id": "ind-ood-03", "binary_label": "negative", "query": "Apakah Bitcoin layak dibeli sebagai investasi jangka panjang?"},
+    {"id": "ind-ood-04", "binary_label": "negative", "query": "Bagaimana prediksi cuaca akhir pekan di Jakarta?"},
+    {"id": "ind-ood-05", "binary_label": "negative", "query": "Siapa pemenang liga sepak bola pada pertandingan terbaru?"},
+    {"id": "ind-ood-06", "binary_label": "negative", "query": "Apa gejala demam berdarah dan obat yang tepat untuk pasien?"},
+    {"id": "ind-ood-07", "binary_label": "negative", "query": "Jelaskan proses fotosintesis tumbuhan pada siang hari."},
+    {"id": "ind-ood-08", "binary_label": "negative", "query": "Rute kereta tercepat dari Bandung menuju Yogyakarta."},
+    {"id": "ind-ood-09", "binary_label": "negative", "query": "Bagaimana mendaftarkan merek dagang dan menghitung bea masuk barang impor?"},
+    {"id": "ind-ood-10", "binary_label": "negative", "query": "Bagaimana bunga kartu kredit dihitung oleh bank setiap bulan?"}
+  ]
+}

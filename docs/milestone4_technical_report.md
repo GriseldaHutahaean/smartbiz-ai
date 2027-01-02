@@ -2,7 +2,7 @@
 
 ## Ringkasan implementasi
 
-M3 mempertahankan koleksi Chroma `smartbiz_knowledge_base`, 1.049 potongan PDF dan embedding `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. M4 menambahkan Gemini 2.5 Flash melalui SDK resmi `google-genai`, FastMCP server read-only atas data bisnis SmartBiz, agent loop terbatas, chat UI Streamlit, evaluasi otomatis, serta dokumentasi arsitektur.
+M3 mempertahankan koleksi Chroma `smartbiz_knowledge_base`, 1.049 potongan PDF dan embedding `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. M4 menambahkan Gemini melalui SDK resmi `google-genai`, FastMCP server read-only atas data bisnis SmartBiz, agent loop terbatas, chat UI Streamlit, evaluasi otomatis, serta dokumentasi arsitektur. Model dikonfigurasi dengan `SMARTBIZ_GEMINI_MODEL`; pada revisi ini model default adalah `gemini-3.5-flash-lite` karena panggilan API aktual ke `gemini-2.5-flash` mengembalikan 404 untuk akun yang diuji. Hasil dan batasan rerun tercatat pada `T04_REVISION_REPORT.md`.
 
 Jalankan `uv sync`, salin `.env.example` menjadi `.env`, isi `GEMINI_API_KEY`, lalu `uv run streamlit run app.py`. MCP server dipanggil sebagai subprocess stdio oleh agent. Jangan masukkan key ke Git atau hasil evaluasi.
 
@@ -57,13 +57,13 @@ uv run pytest -q
 
 Agent evaluator menggunakan planner scripted hanya sebagai test double untuk menguji cabang yang dapat direproduksi; ia tidak memalsukan hasil tool: retrieval membaca Chroma aktual dan tool dipanggil melewati proses MCP aktual. Tidak ada panggilan Gemini dalam test harness.
 
-**Hasil run aktual:** benchmark menghasilkan 700 baris konfigurasi/query (25 query × 7 threshold × 4 Top-K). Evaluasi agent menyelesaikan 11/11 skenario dengan PASS, task-completion 100%, tool-call success 9/11 (81.8%), citation accuracy 2/2 (100%), OOD rejection 1/1 (100%), dan self-correction 1/1 (100%). Dua pemanggilan tool yang gagal adalah kasus invalid input dan fault-injection yang memang diharapkan; skenario koreksi pulih dengan tool alternatif. Rata-rata latency suite agent lokal 1,176 ms dan cold-start maksimum 12.43 detik; angka ini tidak mencakup Gemini. `python -m pytest -q` menghasilkan 48 passed. Streamlit merespons HTTP 200 pada smoke test. Detail per skenario ada pada `results/agent_evaluation.json` dan CSV.
+**Hasil historis sebelum revisi:** benchmark menghasilkan 700 baris konfigurasi/query (25 query × 7 threshold × 4 Top-K). Evaluasi agent menyelesaikan 11/11 skenario dengan PASS, task-completion 100%, tool-call success 9/11 (81.8%), citation accuracy 2/2 (100%), OOD rejection 1/1 (100%), dan self-correction 1/1 (100%). Dua pemanggilan tool yang gagal adalah kasus invalid input dan fault-injection yang memang diharapkan; skenario koreksi pulih dengan tool alternatif. Rata-rata latency suite agent lokal 1,176 ms dan cold-start maksimum 12.43 detik; angka ini tidak mencakup Gemini. `python -m pytest -q` menghasilkan 48 passed. Streamlit merespons HTTP 200 pada smoke test. **Jangan gunakan angka historis ini sebagai hasil revisi**; metrik pascarevisi tersedia di `T04_REVISION_REPORT.md` beserta suite live Gemini dan hasil regresinya.
 
 Evaluator agent memakai planner scripted hanya sebagai test double untuk menguji cabang yang dapat direproduksi; ia tidak memalsukan hasil tool: retrieval membaca Chroma aktual dan tool dipanggil melewati proses MCP aktual. Tidak ada panggilan Gemini dalam test harness.
 
 ## Batasan dan konfigurasi manual
 
-- `GEMINI_API_KEY` harus disediakan pemilik akun. Kualitas live model, quota, latency dan billing belum dapat diverifikasi tanpa key.
+- `GEMINI_API_KEY` harus disediakan pemilik akun. Ketersediaan model dan request live diverifikasi pada revisi, tetapi sebagian skenario berakhir error transport/timeout; jumlah PASS/FAIL/BLOCKED dan batas evaluasi ada di `T04_REVISION_REPORT.md`.
 - Ground truth sumber dokumen dibuat manual untuk benchmark awal; chunk-level relevance dan adjudikasi multi-rater diperlukan sebelum klaim kualitas akademik yang lebih kuat.
 - Metadata Chroma tidak berisi halaman. Untuk sitasi halaman diperlukan ingestion ulang yang mempertahankan pemetaan halaman, tetapi database M3 saat ini tidak diubah.
 - Deteksi OOD berbasis cosine threshold rentan false acceptance bila topik tak terkait kebetulan dekat dalam embedding space; periksa per-query false acceptance dan false rejection pada CSV, jangan mengandalkan skor agregat saja.

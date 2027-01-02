@@ -7,6 +7,7 @@ import csv
 import json
 import shutil
 import statistics
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -21,13 +22,19 @@ from sentence_transformers import SentenceTransformer
 
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from rag_pipeline import RERANK_CANDIDATE_MULTIPLIER, rerank_candidates  # noqa: E402
+
+
 GROUND_TRUTH_PATH = ROOT / "data" / "rag_evaluation_queries.json"
 DEFAULT_OUTPUT_DIR = ROOT / "results"
 DEFAULT_DB_PATH = ROOT / "data" / "processed" / "vector_search" / "chroma_db"
 COLLECTION_NAME = "smartbiz_knowledge_base"
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 TOP_K_VALUES = (1, 3, 5, 10)
-THRESHOLDS = (0.25, 0.35, 0.45, 0.48, 0.50, 0.55, 0.65)
+THRESHOLDS = (0.25, 0.35, 0.45, 0.48, 0.50, 0.55, 0.65, 0.70, 0.75, 0.80)
 
 
 def _unique_sources(hits: list[dict[str, Any]]) -> list[str]:
@@ -75,34 +82,43 @@ def evaluate(
         embedding_started = time.perf_counter()
         vector = model.encode([item["query"]], normalize_embeddings=True)
         embedding_ms = (time.perf_counter() - embedding_started) * 1000
-        top_k_rows: dict[int, tuple[list[dict[str, Any]], float]] = {}
-        for top_k in top_ks:
-            retrieval_started = time.perf_counter()
-            result = collection.query(
-                query_embeddings=vector.tolist(),
-                n_results=min(top_k, collection.count()),
-                include=["documents", "metadatas", "distances"],
+        retrieval_started = time.perf_counter()
+        result = collection.query(
+            query_embeddings=vector.tolist(),
+            n_results=min(
+                max(top_ks) * RERANK_CANDIDATE_MULTIPLIER,
+                collection.count(),
+            ),
+            include=["documents", "metadatas", "distances"],
+        )
+        retrieval_ms = (time.perf_counter() - retrieval_started) * 1000
+        candidates = [
+            {
+                "id": chunk_id,
+                "text": str(document),
+                "source_file": str(metadata.get("source_file", "")),
+                "similarity": max(0.0, min(1.0, 1.0 - float(distance))),
+                "chunk_index": metadata.get("chunk_index"),
+            }
+            for chunk_id, document, metadata, distance in zip(
+                result["ids"][0],
+                result["documents"][0],
+                result["metadatas"][0],
+                result["distances"][0],
             )
-            retrieval_ms = (time.perf_counter() - retrieval_started) * 1000
-            hits = [
-                {
-                    "id": chunk_id,
-                    "source_file": str(metadata.get("source_file", "")),
-                    "similarity": max(0.0, min(1.0, 1.0 - float(distance))),
-                    "chunk_index": metadata.get("chunk_index"),
-                }
-                for chunk_id, metadata, distance in zip(
-                    result["ids"][0], result["metadatas"][0], result["distances"][0]
-                )
-            ]
-            top_k_rows[top_k] = (hits, retrieval_ms)
+        ]
+        max_similarity = max(
+            (hit["similarity"] for hit in candidates),
+            default=None,
+        )
+        reranked = rerank_candidates(item["query"], candidates)
 
         for top_k in top_ks:
-            hits, retrieval_ms = top_k_rows[top_k]
+            hits = reranked[:top_k]
             expected = item["ground_truth_sources"]
             top_hit = hits[0] if hits else None
             for threshold in thresholds:
-                accepted = bool(top_hit and top_hit["similarity"] >= threshold)
+                accepted = max_similarity is not None and max_similarity >= threshold
                 accepted_hits = [hit for hit in hits if hit["similarity"] >= threshold]
                 precision, recall, hit_rate, mrr, first_rank = _rank_metrics(
                     accepted_hits, expected, top_k
@@ -120,7 +136,7 @@ def evaluate(
                         "ground_truth_sources": expected,
                         "threshold": threshold,
                         "top_k": top_k,
-                        "top_similarity": top_hit["similarity"] if top_hit else None,
+                        "top_similarity": max_similarity,
                         "accepted": accepted,
                         "retrieved_sources": _unique_sources(accepted_hits),
                         "retrieved_chunk_ids": [hit["id"] for hit in accepted_hits],

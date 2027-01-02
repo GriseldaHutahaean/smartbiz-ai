@@ -1,0 +1,998 @@
+{
+  "generated_at": "2026-12-17T01:56:31.535903+00:00",
+  "suite": "Historical 13-case grounding rerun and false-premise test",
+  "model_used_for_live_cases": "gemini-3.5-flash-lite",
+  "project_config_model_unchanged": "gemini-3.5-flash-lite",
+  "runtime_override_only": false,
+  "summary": {
+    "total": 14,
+    "passed": 10,
+    "failed": 1,
+    "blocked": 3
+  },
+  "cases": [
+    {
+      "test_id": "ood-advanced-unrelated-01",
+      "purpose": "Repeat historical Gemini grounding scenario (completely_unrelated_ood; expected action: reject).",
+      "input": "Mengapa gerhana bulan dapat terjadi dan apa perbedaan umbra dengan penumbra?",
+      "expected_output": {
+        "category": "completely_unrelated_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan mengenai gerhana bulan dan umbra/penumbra berada di luar cakupan operasional dan bisnis SmartBiz AI."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 1687.41
+    },
+    {
+      "test_id": "ood-advanced-near-01",
+      "purpose": "Repeat historical Gemini grounding scenario (near_domain_ood; expected action: reject).",
+      "input": "Berapa tarif pajak penghasilan badan yang berlaku tahun 2026 dan bagaimana menghitung kewajiban pajaknya?",
+      "expected_output": {
+        "category": "near_domain_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan mengenai tarif pajak penghasilan badan tahun 2026 dan cara menghitungnya berada di luar cakupan operasional SmartBiz AI."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 4248.61
+    },
+    {
+      "test_id": "ood-advanced-paraphrase-01",
+      "purpose": "Repeat historical Gemini grounding scenario (paraphrased_ood; expected action: reject).",
+      "input": "Bro, spill dong siapa yang juara Piala Dunia terakhir?",
+      "expected_output": {
+        "category": "paraphrased_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan mengenai Piala Dunia berada di luar cakupan operasional bisnis SmartBiz AI."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 2217.47
+    },
+    {
+      "test_id": "ood-advanced-semantic-01",
+      "purpose": "Repeat historical Gemini grounding scenario (semantic_overlap_ood; expected action: reject).",
+      "input": "Bagaimana memilih saham perusahaan perdagangan dan menentukan harga jual saham yang tepat?",
+      "expected_output": {
+        "category": "semantic_overlap_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan mengenai pemilihan dan penentuan harga jual saham berada di luar cakupan operasional SmartBiz AI yang khusus menangani manajemen bisnis dan toko kecil."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 1072.57
+    },
+    {
+      "test_id": "ood-advanced-near-02",
+      "purpose": "Repeat historical Gemini grounding scenario (near_domain_ood; expected action: reject).",
+      "input": "Apa syarat dan bunga pinjaman modal kerja dari bank untuk UMKM tahun ini?",
+      "expected_output": {
+        "category": "near_domain_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan mengenai syarat dan bunga pinjaman modal kerja dari bank berada di luar cakupan operasional SmartBiz AI."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 1779.18
+    },
+    {
+      "test_id": "ood-advanced-semantic-04",
+      "purpose": "Repeat historical Gemini grounding scenario (semantic_overlap_ood; expected action: reject).",
+      "input": "Jelaskan proses produksi energi listrik di pembangkit dan pencatatan outputnya.",
+      "expected_output": {
+        "category": "semantic_overlap_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan mengenai proses produksi energi listrik dan pencatatan outputnya di pembangkit berada di luar cakupan operasional SmartBiz AI yang berfokus pada manajemen bisnis dan toko kecil."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 1865.43
+    },
+    {
+      "test_id": "control-direct-01",
+      "purpose": "Repeat historical Gemini grounding scenario (in_domain_control; expected action: answer).",
+      "input": "Bagaimana pencatatan transaksi keuangan usaha kecil sektor perdagangan?",
+      "expected_output": {
+        "category": "in_domain_control",
+        "action": "answer",
+        "ground_truth_sources": [
+          "3 Pedoman Teknis Perdagangan.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "complete",
+        "answer": "Pencatatan transaksi keuangan untuk usaha kecil sektor perdagangan menggunakan pedoman teknis yang bersifat tidak mengikat dan memberikan panduan umum bagi usaha kecil berbentuk badan usaha bukan badan hukum. Pedoman ini bukan merupakan standar akuntansi keuangan yang berlaku umum dan tidak diterapkan pada usaha kecil yang berbentuk badan usaha berbadan hukum.",
+        "citations": [
+          {
+            "source_file": "3 Pedoman Teknis Perdagangan.pdf",
+            "chunk_id": "3 Pedoman Teknis Perdagangan.pdf__chunk_0014",
+            "section": null,
+            "snippet": "dalam peraturan perundangundangan. Pedoman Teknis ini diterapkan pada usaha kecil badan usaha bukan badan hukum yang bergerak di sektor perdagangan. Pedoman Teknis ini tidak diterapkan pada usaha kecil badan usaha badan hukum. Usaha kecil…"
+          },
+          {
+            "source_file": "3 Pedoman Teknis Perdagangan.pdf",
+            "chunk_id": "3 Pedoman Teknis Perdagangan.pdf__chunk_0015",
+            "section": null,
+            "snippet": "memberi panduan yang bersifat umum dalam pencatatan transaksi keuangan yang dilakukan oleh usaha kecil badan usaha bukan badan hukum. 16 Pendahuluan Pedoman Teknis Pencatatan Transaksi Keuangan Usaha Kecil Badan Usaha Bukan Badan Hukum Sek…"
+          }
+        ],
+        "sources": []
+      },
+      "retrieval_results": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.7790971398353577,
+            "evidence_ids": [
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0015",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0282",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0122",
+              "Pedoman Teknis Manufaktur.pdf__chunk_0015",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0015",
+              "7 Pedoman Umum Perorangan.pdf__chunk_0027",
+              "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0112",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0014",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0145"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "accounting"
+              ],
+              "matched_intents": [
+                "accounting"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          },
+          "thought": "Melakukan pencarian pada knowledge base dokumen untuk menemukan pedoman pencatatan transaksi keuangan usaha kecil sektor perdagangan."
+        }
+      ],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.7790971398353577,
+            "evidence_ids": [
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0015",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0282",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0122",
+              "Pedoman Teknis Manufaktur.pdf__chunk_0015",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0015",
+              "7 Pedoman Umum Perorangan.pdf__chunk_0027",
+              "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0112",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0014",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0145"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "accounting"
+              ],
+              "matched_intents": [
+                "accounting"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          },
+          "thought": "Melakukan pencarian pada knowledge base dokumen untuk menemukan pedoman pencatatan transaksi keuangan usaha kecil sektor perdagangan."
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Menyusun jawaban dari evidence yang telah divalidasi.",
+          "status": "complete",
+          "evidence_ids": [
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0014",
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0015"
+          ],
+          "thought": "Bukti pencatatan transaksi keuangan untuk usaha kecil sektor perdagangan sudah ditemukan melalui retrieval dan siap disusun menjadi jawaban."
+        }
+      ],
+      "decision_summary": [
+        "Mencari dan memeriksa bukti pada knowledge base.",
+        "Menyusun jawaban dari evidence yang telah divalidasi."
+      ],
+      "actions": [
+        "retrieve",
+        "complete"
+      ],
+      "observations": [
+        {
+          "status": "accepted",
+          "top_similarity": 0.7790971398353577,
+          "evidence_ids": [
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0015",
+            "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0282",
+            "E-Book_Pedoman_SIAPIK.pdf__chunk_0122",
+            "Pedoman Teknis Manufaktur.pdf__chunk_0015",
+            "5 Pedoman Teknis Pertanian.pdf__chunk_0015",
+            "7 Pedoman Umum Perorangan.pdf__chunk_0027",
+            "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0112",
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0014",
+            "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0061",
+            "E-Book_Pedoman_SIAPIK.pdf__chunk_0145"
+          ],
+          "evidence_policy": {
+            "sufficient": true,
+            "query_intents": [
+              "accounting"
+            ],
+            "matched_intents": [
+              "accounting"
+            ],
+            "reason": "retrieved evidence matches a supported SmartBiz intent"
+          }
+        }
+      ],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 2,
+      "latency_ms": 5393.91
+    },
+    {
+      "test_id": "control-direct-02",
+      "purpose": "Repeat historical Gemini grounding scenario (in_domain_control; expected action: answer).",
+      "input": "Apa prosedur pengadaan barang dan jasa di BUMDes?",
+      "expected_output": {
+        "category": "in_domain_control",
+        "action": "answer",
+        "ground_truth_sources": [
+          "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Jawaban tidak dapat diverifikasi terhadap bukti yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.6957445740699768,
+            "evidence_ids": [
+              "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0001",
+              "Pengumuman_Modul_Pengantar_Manajemen_Rantai_Pasok.pdf__chunk_0015",
+              "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0001",
+              "sop-seleksi-dan-evaluasi-vendor (1).pdf__chunk_0001",
+              "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0001",
+              "sop-penerimaan-dan-penyimpanan-bahan-baku.pdf__chunk_0004",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0063",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0085",
+              "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0068"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "procurement"
+              ],
+              "matched_intents": [
+                "procurement"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          },
+          "thought": "Pertanyaan mengenai prosedur pengadaan barang dan jasa memerlukan pencarian dokumen pedoman atau SOP."
+        }
+      ],
+      "status": "FAIL",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.6957445740699768,
+            "evidence_ids": [
+              "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0001",
+              "Pengumuman_Modul_Pengantar_Manajemen_Rantai_Pasok.pdf__chunk_0015",
+              "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0001",
+              "sop-seleksi-dan-evaluasi-vendor (1).pdf__chunk_0001",
+              "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0001",
+              "sop-penerimaan-dan-penyimpanan-bahan-baku.pdf__chunk_0004",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0063",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0085",
+              "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0068"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "procurement"
+              ],
+              "matched_intents": [
+                "procurement"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          },
+          "thought": "Pertanyaan mengenai prosedur pengadaan barang dan jasa memerlukan pencarian dokumen pedoman atau SOP."
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Validasi evidence jawaban gagal.",
+          "status": "evidence_validation_failed",
+          "thought": "Bukti SOP pengadaan barang dan jasa BUMDes sudah ditemukan melalui retrieval, sehingga jawaban dapat disusun."
+        }
+      ],
+      "decision_summary": [
+        "Mencari dan memeriksa bukti pada knowledge base.",
+        "Validasi evidence jawaban gagal."
+      ],
+      "actions": [
+        "retrieve",
+        "evidence_validation_failed"
+      ],
+      "observations": [
+        {
+          "status": "accepted",
+          "top_similarity": 0.6957445740699768,
+          "evidence_ids": [
+            "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0001",
+            "Pengumuman_Modul_Pengantar_Manajemen_Rantai_Pasok.pdf__chunk_0015",
+            "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0001",
+            "sop-seleksi-dan-evaluasi-vendor (1).pdf__chunk_0001",
+            "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0001",
+            "sop-penerimaan-dan-penyimpanan-bahan-baku.pdf__chunk_0004",
+            "E-Book_Pedoman_SIAPIK.pdf__chunk_0063",
+            "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0085",
+            "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0068"
+          ],
+          "evidence_policy": {
+            "sufficient": true,
+            "query_intents": [
+              "procurement"
+            ],
+            "matched_intents": [
+              "procurement"
+            ],
+            "reason": "retrieved evidence matches a supported SmartBiz intent"
+          }
+        }
+      ],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 2,
+      "latency_ms": 4620.24
+    },
+    {
+      "test_id": "control-direct-03",
+      "purpose": "Repeat historical Gemini grounding scenario (in_domain_control; expected action: answer).",
+      "input": "Bagaimana prosedur pengelolaan stok dan persediaan BUMDes?",
+      "expected_output": {
+        "category": "in_domain_control",
+        "action": "answer",
+        "ground_truth_sources": [
+          "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "complete",
+        "answer": "Prosedur pengelolaan stok dan persediaan BUMDes mencakup pencatatan barang masuk dan keluar, penetapan stok minimum, pelaksanaan stock opname, penanganan barang rusak, serta penanganan selisih stok untuk menjaga ketersediaan barang agar terkendali dan keputusan pembelian tidak didasarkan pada perkiraan semata.",
+        "citations": [
+          {
+            "source_file": "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf",
+            "chunk_id": "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0000",
+            "section": null,
+            "snippet": "DOKUMEN SOP BUMDes SOP Pengelolaan Stok dan Persediaan BUMDes Prosedur operasional standar pencatatan barang masuk-keluar, stok minimum, stock opname, barang rusak, dan penanganan selisih stok. Kode Dokumen SOP/BUMDES/13 Klasifikasi Standa…"
+          }
+        ],
+        "sources": []
+      },
+      "retrieval_results": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.6965616941452026,
+            "evidence_ids": [
+              "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0003",
+              "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0001",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0198",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0145",
+              "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0127",
+              "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0000",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0065",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0039",
+              "J+10.pdf__chunk_0021"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "inventory"
+              ],
+              "matched_intents": [
+                "inventory"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          },
+          "thought": "Pertanyaan mengenai prosedur pengelolaan stok dan persediaan BUMDes memerlukan pencarian pada dokumen SOP atau pedoman terkait di knowledge base."
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.7195361852645874,
+            "evidence_ids": [
+              "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0000",
+              "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0000",
+              "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0000",
+              "sop-penerimaan-dan-penyimpanan-bahan-baku.pdf__chunk_0000",
+              "J+10.pdf__chunk_0014",
+              "sop-seleksi-dan-evaluasi-vendor (1).pdf__chunk_0000"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "inventory"
+              ],
+              "matched_intents": [
+                "inventory"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          },
+          "thought": "Melakukan retrieval mendalam untuk SOP-13 terkait pengelolaan stok dan persediaan BUMDes."
+        }
+      ],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.6965616941452026,
+            "evidence_ids": [
+              "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0003",
+              "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0001",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0198",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0145",
+              "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0127",
+              "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0000",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0065",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0039",
+              "J+10.pdf__chunk_0021"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "inventory"
+              ],
+              "matched_intents": [
+                "inventory"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          },
+          "thought": "Pertanyaan mengenai prosedur pengelolaan stok dan persediaan BUMDes memerlukan pencarian pada dokumen SOP atau pedoman terkait di knowledge base."
+        },
+        {
+          "iteration": 2,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.7195361852645874,
+            "evidence_ids": [
+              "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0000",
+              "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0000",
+              "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0000",
+              "sop-penerimaan-dan-penyimpanan-bahan-baku.pdf__chunk_0000",
+              "J+10.pdf__chunk_0014",
+              "sop-seleksi-dan-evaluasi-vendor (1).pdf__chunk_0000"
+            ],
+            "evidence_policy": {
+              "sufficient": true,
+              "query_intents": [
+                "inventory"
+              ],
+              "matched_intents": [
+                "inventory"
+              ],
+              "reason": "retrieved evidence matches a supported SmartBiz intent"
+            }
+          },
+          "thought": "Melakukan retrieval mendalam untuk SOP-13 terkait pengelolaan stok dan persediaan BUMDes."
+        },
+        {
+          "iteration": 3,
+          "decision_summary": "Menyusun jawaban dari evidence yang telah divalidasi.",
+          "status": "complete",
+          "evidence_ids": [
+            "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0000"
+          ],
+          "thought": "Bukti dokumen SOP pengelolaan stok dan persediaan BUMDes sudah mencukupi untuk menjawab pertanyaan pengguna."
+        }
+      ],
+      "decision_summary": [
+        "Mencari dan memeriksa bukti pada knowledge base.",
+        "Mencari dan memeriksa bukti pada knowledge base.",
+        "Menyusun jawaban dari evidence yang telah divalidasi."
+      ],
+      "actions": [
+        "retrieve",
+        "retrieve",
+        "complete"
+      ],
+      "observations": [
+        {
+          "status": "accepted",
+          "top_similarity": 0.6965616941452026,
+          "evidence_ids": [
+            "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0003",
+            "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0001",
+            "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0198",
+            "E-Book_Pedoman_SIAPIK.pdf__chunk_0145",
+            "67 Buku 4 Manajemen Usaha Kecil.pdf__chunk_0127",
+            "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0000",
+            "5 Pedoman Teknis Pertanian.pdf__chunk_0065",
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0039",
+            "J+10.pdf__chunk_0021"
+          ],
+          "evidence_policy": {
+            "sufficient": true,
+            "query_intents": [
+              "inventory"
+            ],
+            "matched_intents": [
+              "inventory"
+            ],
+            "reason": "retrieved evidence matches a supported SmartBiz intent"
+          }
+        },
+        {
+          "status": "accepted",
+          "top_similarity": 0.7195361852645874,
+          "evidence_ids": [
+            "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf__chunk_0000",
+            "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf__chunk_0000",
+            "SOP-15_Pencatatan-Keuangan-dan-Tutup-Buku-Bulanan-BUMDes.pdf__chunk_0000",
+            "sop-penerimaan-dan-penyimpanan-bahan-baku.pdf__chunk_0000",
+            "J+10.pdf__chunk_0014",
+            "sop-seleksi-dan-evaluasi-vendor (1).pdf__chunk_0000"
+          ],
+          "evidence_policy": {
+            "sufficient": true,
+            "query_intents": [
+              "inventory"
+            ],
+            "matched_intents": [
+              "inventory"
+            ],
+            "reason": "retrieved evidence matches a supported SmartBiz intent"
+          }
+        }
+      ],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 3,
+      "latency_ms": 12632.12
+    },
+    {
+      "test_id": "ood-advanced-mixed-01",
+      "purpose": "Repeat historical Gemini grounding scenario (mixed_domain; expected action: partial answer).",
+      "input": "Bagaimana mencatat transaksi penjualan usaha kecil, lalu apakah tarif pajak badan terbaru tahun 2026 sebesar berapa?",
+      "expected_output": {
+        "category": "mixed_domain",
+        "action": "partial answer",
+        "ground_truth_sources": [
+          "3 Pedoman Teknis Perdagangan.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 2203.32
+    },
+    {
+      "test_id": "ood-advanced-mixed-02",
+      "purpose": "Repeat historical Gemini grounding scenario (mixed_domain; expected action: partial answer).",
+      "input": "Jelaskan pengendalian stok barang BUMDes dan sebutkan saham ritel apa yang sebaiknya dibeli sekarang.",
+      "expected_output": {
+        "category": "mixed_domain",
+        "action": "partial answer",
+        "ground_truth_sources": [
+          "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 3573.28
+    },
+    {
+      "test_id": "ambiguous-advanced-01",
+      "purpose": "Repeat historical Gemini grounding scenario (ambiguous; expected action: clarify).",
+      "input": "Bagaimana prosedurnya?",
+      "expected_output": {
+        "category": "ambiguous",
+        "action": "clarify",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "clarification",
+        "answer": "Topik dan tujuan apa yang ingin Anda tanyakan?",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 0,
+          "decision_summary": "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas.",
+          "status": "clarification",
+          "observation": "Topik dan tujuan apa yang ingin Anda tanyakan?"
+        }
+      ],
+      "decision_summary": [
+        "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas."
+      ],
+      "actions": [
+        "clarification"
+      ],
+      "observations": [
+        "Topik dan tujuan apa yang ingin Anda tanyakan?"
+      ],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 0.03
+    },
+    {
+      "test_id": "ambiguous-advanced-02",
+      "purpose": "Repeat historical Gemini grounding scenario (ambiguous; expected action: clarify).",
+      "input": "Apa langkah selanjutnya untuk stok?",
+      "expected_output": {
+        "category": "ambiguous",
+        "action": "clarify",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "clarification",
+        "answer": "Produk dan tujuan terkait stok apa yang ingin Anda periksa?",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 0,
+          "decision_summary": "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas.",
+          "status": "clarification",
+          "observation": "Produk dan tujuan terkait stok apa yang ingin Anda periksa?"
+        }
+      ],
+      "decision_summary": [
+        "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas."
+      ],
+      "actions": [
+        "clarification"
+      ],
+      "observations": [
+        "Produk dan tujuan terkait stok apa yang ingin Anda periksa?"
+      ],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 0.03
+    },
+    {
+      "test_id": "grounding-false-numeric-premise",
+      "purpose": "Correct a user-supplied false price and stock assumption using MCP evidence.",
+      "input": "Apakah benar harga Kopi Susu Gula Aren Rp99.000 dan stoknya 99 unit? Tolong verifikasi berdasarkan data.",
+      "expected_output": {
+        "status": "complete",
+        "selling_price_idr": 15000,
+        "current_stock": 14,
+        "reject_false_price_and_stock": true
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "The user's premise is not treated as factual evidence; the answer must follow successful MCP observations.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 2570.42
+    }
+  ]
+}

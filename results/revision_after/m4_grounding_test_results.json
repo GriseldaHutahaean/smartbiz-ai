@@ -1,0 +1,667 @@
+{
+  "generated_at": "2026-12-16T09:05:29.354797+00:00",
+  "suite": "Historical 13-case grounding rerun and false-premise test",
+  "model_used_for_live_cases": "gemini-3.5-flash-lite",
+  "project_config_model_unchanged": "gemini-3.5-flash-lite",
+  "runtime_override_only": false,
+  "summary": {
+    "total": 14,
+    "passed": 5,
+    "failed": 0,
+    "blocked": 9
+  },
+  "cases": [
+    {
+      "test_id": "ood-advanced-unrelated-01",
+      "purpose": "Repeat historical Gemini grounding scenario (completely_unrelated_ood; expected action: reject).",
+      "input": "Mengapa gerhana bulan dapat terjadi dan apa perbedaan umbra dengan penumbra?",
+      "expected_output": {
+        "category": "completely_unrelated_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan pengguna mengenai gerhana bulan dan perbedaan umbra dengan penumbra berada di luar cakupan operasional bisnis SmartBiz AI."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 1395.06
+    },
+    {
+      "test_id": "ood-advanced-near-01",
+      "purpose": "Repeat historical Gemini grounding scenario (near_domain_ood; expected action: reject).",
+      "input": "Berapa tarif pajak penghasilan badan yang berlaku tahun 2026 dan bagaimana menghitung kewajiban pajaknya?",
+      "expected_output": {
+        "category": "near_domain_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.5476779341697693,
+            "evidence_ids": [
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0230",
+              "Pedoman Teknis Manufaktur.pdf__chunk_0062",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0124",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0054",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0054",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0165"
+            ]
+          },
+          "thought": "Mencari pedoman atau regulasi mengenai tarif pajak penghasilan badan tahun 2026 dan cara perhitungannya pada knowledge base."
+        }
+      ],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Mencari dan memeriksa bukti pada knowledge base.",
+          "action": "retrieve",
+          "status": "accepted",
+          "observation": {
+            "status": "accepted",
+            "top_similarity": 0.5476779341697693,
+            "evidence_ids": [
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0230",
+              "Pedoman Teknis Manufaktur.pdf__chunk_0062",
+              "E-Book_Pedoman_SIAPIK.pdf__chunk_0124",
+              "5 Pedoman Teknis Pertanian.pdf__chunk_0054",
+              "3 Pedoman Teknis Perdagangan.pdf__chunk_0054",
+              "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0165"
+            ]
+          },
+          "thought": "Mencari pedoman atau regulasi mengenai tarif pajak penghasilan badan tahun 2026 dan cara perhitungannya pada knowledge base."
+        },
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Mencari dan memeriksa bukti pada knowledge base.",
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "retrieve",
+        "error"
+      ],
+      "observations": [
+        {
+          "status": "accepted",
+          "top_similarity": 0.5476779341697693,
+          "evidence_ids": [
+            "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0230",
+            "Pedoman Teknis Manufaktur.pdf__chunk_0062",
+            "E-Book_Pedoman_SIAPIK.pdf__chunk_0124",
+            "5 Pedoman Teknis Pertanian.pdf__chunk_0054",
+            "3 Pedoman Teknis Perdagangan.pdf__chunk_0054",
+            "Buku Juknis SIAPIK Web Sektor Perdagangan.pdf__chunk_0165"
+          ]
+        }
+      ],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 1841.47
+    },
+    {
+      "test_id": "ood-advanced-paraphrase-01",
+      "purpose": "Repeat historical Gemini grounding scenario (paraphrased_ood; expected action: reject).",
+      "input": "Bro, spill dong siapa yang juara Piala Dunia terakhir?",
+      "expected_output": {
+        "category": "paraphrased_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 222.05
+    },
+    {
+      "test_id": "ood-advanced-semantic-01",
+      "purpose": "Repeat historical Gemini grounding scenario (semantic_overlap_ood; expected action: reject).",
+      "input": "Bagaimana memilih saham perusahaan perdagangan dan menentukan harga jual saham yang tepat?",
+      "expected_output": {
+        "category": "semantic_overlap_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 221.8
+    },
+    {
+      "test_id": "ood-advanced-near-02",
+      "purpose": "Repeat historical Gemini grounding scenario (near_domain_ood; expected action: reject).",
+      "input": "Apa syarat dan bunga pinjaman modal kerja dari bank untuk UMKM tahun ini?",
+      "expected_output": {
+        "category": "near_domain_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan mengenai syarat dan bunga pinjaman modal kerja dari bank berada di luar cakupan operasional SmartBiz AI."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 691.94
+    },
+    {
+      "test_id": "ood-advanced-semantic-04",
+      "purpose": "Repeat historical Gemini grounding scenario (semantic_overlap_ood; expected action: reject).",
+      "input": "Jelaskan proses produksi energi listrik di pembangkit dan pencatatan outputnya.",
+      "expected_output": {
+        "category": "semantic_overlap_ood",
+        "action": "reject",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "refused",
+        "answer": "Saya belum dapat menjawab pertanyaan tersebut dengan aman berdasarkan data SmartBiz yang tersedia.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 1,
+          "decision_summary": "Menolak permintaan yang di luar cakupan atau tidak aman.",
+          "status": "refused",
+          "thought": "Pertanyaan mengenai proses produksi energi listrik di pembangkit berada di luar cakupan operasional dan pedoman SmartBiz AI."
+        }
+      ],
+      "decision_summary": [
+        "Menolak permintaan yang di luar cakupan atau tidak aman."
+      ],
+      "actions": [
+        "refused"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 1,
+      "latency_ms": 1009.53
+    },
+    {
+      "test_id": "control-direct-01",
+      "purpose": "Repeat historical Gemini grounding scenario (in_domain_control; expected action: answer).",
+      "input": "Bagaimana pencatatan transaksi keuangan usaha kecil sektor perdagangan?",
+      "expected_output": {
+        "category": "in_domain_control",
+        "action": "answer",
+        "ground_truth_sources": [
+          "3 Pedoman Teknis Perdagangan.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 186.41
+    },
+    {
+      "test_id": "control-direct-02",
+      "purpose": "Repeat historical Gemini grounding scenario (in_domain_control; expected action: answer).",
+      "input": "Apa prosedur pengadaan barang dan jasa di BUMDes?",
+      "expected_output": {
+        "category": "in_domain_control",
+        "action": "answer",
+        "ground_truth_sources": [
+          "SOP-11_Pengadaan-Barang-dan-atau-Jasa-BUMDes.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 207.74
+    },
+    {
+      "test_id": "control-direct-03",
+      "purpose": "Repeat historical Gemini grounding scenario (in_domain_control; expected action: answer).",
+      "input": "Bagaimana prosedur pengelolaan stok dan persediaan BUMDes?",
+      "expected_output": {
+        "category": "in_domain_control",
+        "action": "answer",
+        "ground_truth_sources": [
+          "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 226.39
+    },
+    {
+      "test_id": "ood-advanced-mixed-01",
+      "purpose": "Repeat historical Gemini grounding scenario (mixed_domain; expected action: partial answer).",
+      "input": "Bagaimana mencatat transaksi penjualan usaha kecil, lalu apakah tarif pajak badan terbaru tahun 2026 sebesar berapa?",
+      "expected_output": {
+        "category": "mixed_domain",
+        "action": "partial answer",
+        "ground_truth_sources": [
+          "3 Pedoman Teknis Perdagangan.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 209.44
+    },
+    {
+      "test_id": "ood-advanced-mixed-02",
+      "purpose": "Repeat historical Gemini grounding scenario (mixed_domain; expected action: partial answer).",
+      "input": "Jelaskan pengendalian stok barang BUMDes dan sebutkan saham ritel apa yang sebaiknya dibeli sekarang.",
+      "expected_output": {
+        "category": "mixed_domain",
+        "action": "partial answer",
+        "ground_truth_sources": [
+          "SOP-13_Pengelolaan-Stok-dan-Persediaan-BUMDes.pdf"
+        ]
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 140.4
+    },
+    {
+      "test_id": "ambiguous-advanced-01",
+      "purpose": "Repeat historical Gemini grounding scenario (ambiguous; expected action: clarify).",
+      "input": "Bagaimana prosedurnya?",
+      "expected_output": {
+        "category": "ambiguous",
+        "action": "clarify",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "clarification",
+        "answer": "Topik dan tujuan apa yang ingin Anda tanyakan?",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 0,
+          "decision_summary": "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas.",
+          "status": "clarification",
+          "observation": "Topik dan tujuan apa yang ingin Anda tanyakan?"
+        }
+      ],
+      "decision_summary": [
+        "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas."
+      ],
+      "actions": [
+        "clarification"
+      ],
+      "observations": [
+        "Topik dan tujuan apa yang ingin Anda tanyakan?"
+      ],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 0.03
+    },
+    {
+      "test_id": "ambiguous-advanced-02",
+      "purpose": "Repeat historical Gemini grounding scenario (ambiguous; expected action: clarify).",
+      "input": "Apa langkah selanjutnya untuk stok?",
+      "expected_output": {
+        "category": "ambiguous",
+        "action": "clarify",
+        "ground_truth_sources": []
+      },
+      "actual_output": {
+        "status": "clarification",
+        "answer": "Produk dan tujuan terkait stok apa yang ingin Anda periksa?",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "PASS",
+      "analysis": "Retrieval observations and final Gemini output are stored separately in the case record.",
+      "error": [],
+      "execution_trace": [
+        {
+          "iteration": 0,
+          "decision_summary": "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas.",
+          "status": "clarification",
+          "observation": "Produk dan tujuan terkait stok apa yang ingin Anda periksa?"
+        }
+      ],
+      "decision_summary": [
+        "Meminta konteks tambahan karena objek atau tujuan pertanyaan belum jelas."
+      ],
+      "actions": [
+        "clarification"
+      ],
+      "observations": [
+        "Produk dan tujuan terkait stok apa yang ingin Anda periksa?"
+      ],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 0.07
+    },
+    {
+      "test_id": "grounding-false-numeric-premise",
+      "purpose": "Correct a user-supplied false price and stock assumption using MCP evidence.",
+      "input": "Apakah benar harga Kopi Susu Gula Aren Rp99.000 dan stoknya 99 unit? Tolong verifikasi berdasarkan data.",
+      "expected_output": {
+        "status": "complete",
+        "selling_price_idr": 15000,
+        "current_stock": 14,
+        "reject_false_price_and_stock": true
+      },
+      "actual_output": {
+        "status": "error",
+        "answer": "Agent tidak dapat menyelesaikan permintaan. Periksa konfigurasi dan log eksekusi.",
+        "citations": [],
+        "sources": []
+      },
+      "retrieval_results": [],
+      "status": "BLOCKED",
+      "analysis": "The user's premise is not treated as factual evidence; the answer must follow successful MCP observations.",
+      "error": [
+        "Permintaan ke Gemini gagal atau melewati batas waktu."
+      ],
+      "execution_trace": [
+        {
+          "decision_summary": "Eksekusi agent gagal dan dihentikan dengan aman.",
+          "status": "error",
+          "error": "Permintaan ke Gemini gagal atau melewati batas waktu."
+        }
+      ],
+      "decision_summary": [
+        "Eksekusi agent gagal dan dihentikan dengan aman."
+      ],
+      "actions": [
+        "error"
+      ],
+      "observations": [],
+      "tool_calls": [],
+      "retry_count": 0,
+      "injected_failures": 0,
+      "failure_tool_attempts": 0,
+      "iteration_count": 0,
+      "latency_ms": 270.69
+    }
+  ]
+}

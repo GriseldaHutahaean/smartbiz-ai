@@ -1,0 +1,14 @@
+﻿........................................................................ [ 81%]
+................                                                         [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  C:\Users\ASUS\OneDrive\Documents\GitHub\smartbiz-ai\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+app.py:188
+tests/test_gradio_app.py::test_build_demo_creates_gradio_blocks
+  C:\Users\ASUS\OneDrive\Documents\GitHub\smartbiz-ai\app.py:188: DeprecationWarning: The default value of 'allow_tags' in gr.Chatbot will be changed from False to True in Gradio 6.0. You will need to explicitly set allow_tags=False if you want to disable tags in your chatbot.
+    chatbot = gr.Chatbot(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+88 passed, 3 warnings in 77.48s (0:01:17)
